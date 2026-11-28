@@ -1,0 +1,71 @@
+FM 像素動畫 公開上鎖版 建置檢查
+
+這一包的影片、封面、片名資料、片名字圖都先用密碼加密過；
+網頁輸入密碼後，在看的人自己的瀏覽器裡解開。沒有密碼的人抓到的檔都是亂碼。
+
+加密方式
+- 金鑰：PBKDF2-HMAC-SHA256，600000 次，鹽 16 位元組（每次建置重新隨機產生，公開放在 gate.json）
+- 加密：AES-256-GCM；每個加密檔有自己的 12 位元組隨機 IV；檔案格式＝IV＋密文（含驗證碼）
+- 密碼對不對：靠解不解得開判斷（驗證碼對不上＝密碼錯）。包裡沒有密碼，也沒有可以拿來比對密碼的東西。
+
+來源數量
+- 集數：60 集，做好 6 支
+- 影片：7 支（每支加密成一個 .enc）
+- 封面：6 張（加密在 data/pack.enc 裡）
+- 字圖：193 張加密在 data/pack.enc 裡；鎖門畫面用的 20 張留明碼（頁名、請輸入密碼、密碼不對、解開中、數字、清除、進入、鎖上、載入中這類）
+
+自己驗的結果
+- 用正確密碼把 data/pack.enc 解回來，和加密前逐位元組相同：是
+- 用正確密碼把 7 支影片解回來，和來源逐位元組相同：是
+- 用錯的密碼試解：解不開（正確）
+
+輸出的檔（大小以位元組計）
+[明碼] .nojekyll  0
+[明碼] css/fmpx.css  17357
+[明碼] data/gate_ui.js  2407
+[加密] data/pack.enc  716088
+[明碼] gate.json  157
+[明碼] index.html  647
+[明碼] js/fmpx.js  41438
+[明碼] robots.txt  26
+[明碼] text/gate_busy.png  758
+[明碼] text/gate_clear.png  592
+[明碼] text/gate_d0.png  322
+[明碼] text/gate_d1.png  223
+[明碼] text/gate_d2.png  328
+[明碼] text/gate_d3.png  323
+[明碼] text/gate_d4.png  262
+[明碼] text/gate_d5.png  293
+[明碼] text/gate_d6.png  348
+[明碼] text/gate_d7.png  263
+[明碼] text/gate_d8.png  326
+[明碼] text/gate_d9.png  342
+[明碼] text/gate_enter.png  601
+[明碼] text/gate_https.png  2435
+[明碼] text/gate_loadfail.png  1698
+[明碼] text/gate_loading.png  746
+[明碼] text/gate_lock.png  429
+[明碼] text/gate_prompt.png  1366
+[明碼] text/gate_wrong.png  1150
+[明碼] text/page_title.png  1412
+[明碼] ui/bg_tile.png  84
+[明碼] ui/icon_left_hot.png  95
+[明碼] ui/icon_left.png  95
+[明碼] ui/icon_next_hot.png  123
+[明碼] ui/icon_next.png  123
+[明碼] ui/icon_pause_hot.png  89
+[明碼] ui/icon_pause.png  90
+[明碼] ui/icon_play_hot.png  119
+[明碼] ui/icon_play.png  119
+[明碼] ui/icon_prev_hot.png  125
+[明碼] ui/icon_prev.png  125
+[明碼] ui/icon_right_hot.png  95
+[明碼] ui/icon_right.png  95
+[加密] videos/1-02_short.enc  2277508
+[加密] videos/1-03_short.enc  3127929
+[加密] videos/1-05_short.enc  2244532
+[加密] videos/2-03_short.enc  2370396
+[加密] videos/3-03_short.enc  2219005
+[加密] videos/4-02_full.enc  6638103
+[加密] videos/4-02_short.enc  3168589
+BUILD_CHECK.txt（這個檔）

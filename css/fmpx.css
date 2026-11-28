@@ -1,0 +1,695 @@
+/* FM 像素動畫主頁面。所有 class 都用 fmpx- 開頭，之後併進別的網站不會打架。
+   顏色只用影片裡取樣到的幾個顏色；黃色只給「現在正在選／正在講」的那一個東西。
+   --fmpx-u（像素單位：1 個像素畫成幾個 CSS 像素）由 js/fmpx.js 依螢幕大小設成 2、3 或 4。 */
+
+.fmpx-root {
+  --fmpx-u: 2;
+  --fmpx-p: calc(var(--fmpx-u) * 1px);
+  --fmpx-a: var(--fmpx-p);
+  --fmpx-b: calc(2 * var(--fmpx-p));
+  --fmpx-bg: #14121E;
+  --fmpx-deep: #0D0A15;
+  --fmpx-panel: #201D2C;
+  --fmpx-line: #363342;
+  --fmpx-gray: #4F4B5F;
+  --fmpx-beige: #8B8378;
+  --fmpx-text: #D4CEC7;
+  --fmpx-yellow: #FFD84A;
+  --fmpx-stair: polygon(0 var(--fmpx-b), var(--fmpx-a) var(--fmpx-b), var(--fmpx-a) var(--fmpx-a), var(--fmpx-b) var(--fmpx-a), var(--fmpx-b) 0,
+    calc(100% - var(--fmpx-b)) 0, calc(100% - var(--fmpx-b)) var(--fmpx-a), calc(100% - var(--fmpx-a)) var(--fmpx-a), calc(100% - var(--fmpx-a)) var(--fmpx-b), 100% var(--fmpx-b),
+    100% calc(100% - var(--fmpx-b)), calc(100% - var(--fmpx-a)) calc(100% - var(--fmpx-b)), calc(100% - var(--fmpx-a)) calc(100% - var(--fmpx-a)), calc(100% - var(--fmpx-b)) calc(100% - var(--fmpx-a)), calc(100% - var(--fmpx-b)) 100%,
+    var(--fmpx-b) 100%, var(--fmpx-b) calc(100% - var(--fmpx-a)), var(--fmpx-a) calc(100% - var(--fmpx-a)), var(--fmpx-a) calc(100% - var(--fmpx-b)), 0 calc(100% - var(--fmpx-b)));
+
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: var(--fmpx-vh, 100vh);
+  overflow: hidden;
+  background-color: var(--fmpx-bg);
+  background-image: url("../ui/bg_tile.png");
+  background-size: calc(8 * var(--fmpx-p)) calc(8 * var(--fmpx-p));
+  image-rendering: pixelated;
+  color: var(--fmpx-text);
+  font-family: "Microsoft JhengHei", "PingFang TC", "Heiti TC", sans-serif;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.fmpx-page {
+  margin: 0;
+  background: #14121E;
+}
+
+.fmpx-root *,
+.fmpx-root *::before,
+.fmpx-root *::after {
+  box-sizing: border-box;
+}
+
+/* 像素字圖：1 倍小圖，用整數倍放大 */
+.fmpx-t {
+  display: block;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+/* 粗像素邊框（階梯角）：畫在 ::before，按鈕本身不裁切，焦點框才看得到 */
+.fmpx-px {
+  position: relative;
+  z-index: 0;
+  --fmpx-bc: var(--fmpx-gray);
+  --fmpx-fill: var(--fmpx-panel);
+}
+.fmpx-px::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: -1;
+  background: var(--fmpx-fill);
+  border: var(--fmpx-b) solid var(--fmpx-bc);
+  -webkit-clip-path: var(--fmpx-stair);
+  clip-path: var(--fmpx-stair);
+}
+
+/* 按鈕 */
+.fmpx-btn {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  margin: 0;
+  padding: calc(4 * var(--fmpx-p)) calc(5 * var(--fmpx-p));
+  min-width: 44px;
+  min-height: 44px;
+  display: -webkit-inline-box;
+  display: inline-flex;
+  -webkit-box-align: center;
+  align-items: center;
+  -webkit-box-pack: center;
+  justify-content: center;
+  color: inherit;
+  cursor: pointer;
+  outline: none;
+  touch-action: manipulation;
+}
+.fmpx-btn:active::before {
+  --fmpx-fill: var(--fmpx-line);
+  background: var(--fmpx-line);
+}
+.fmpx-btn[disabled] {
+  cursor: default;
+  opacity: 0.35;
+}
+.fmpx-btn.fmpx-hot,
+.fmpx-btn[aria-selected="true"],
+.fmpx-btn[aria-pressed="true"] {
+  --fmpx-bc: var(--fmpx-yellow);
+}
+.fmpx-btn.fmpx-hot::before,
+.fmpx-btn[aria-selected="true"]::before,
+.fmpx-btn[aria-pressed="true"]::before {
+  border-color: var(--fmpx-yellow);
+}
+
+/* 鍵盤操作時看得見的焦點（黃框）；用滑鼠或手指時不畫 */
+.fmpx-kbd .fmpx-root :focus,
+.fmpx-root.fmpx-kbd :focus {
+  outline: var(--fmpx-b) solid var(--fmpx-yellow);
+  outline-offset: var(--fmpx-b);
+}
+
+/* ---------------- 選關 ---------------- */
+.fmpx-select {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  right: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.fmpx-land .fmpx-select {
+  right: var(--fmpx-pw, 40%);
+}
+
+.fmpx-head {
+  position: -webkit-sticky;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--fmpx-bg);
+  border-bottom: var(--fmpx-b) solid var(--fmpx-line);
+  padding: calc(6 * var(--fmpx-p)) calc(8 * var(--fmpx-p)) calc(5 * var(--fmpx-p));
+}
+.fmpx-head h1 {
+  margin: 0 0 calc(5 * var(--fmpx-p));
+  font-size: inherit;
+}
+.fmpx-tabrow {
+  display: -webkit-box;
+  display: flex;
+  -webkit-box-align: center;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.fmpx-tabs {
+  display: -webkit-box;
+  display: flex;
+  margin-right: calc(6 * var(--fmpx-p));
+}
+.fmpx-tab {
+  margin-right: calc(3 * var(--fmpx-p));
+}
+.fmpx-count {
+  margin: calc(2 * var(--fmpx-p)) 0;
+  min-height: 12px;
+}
+
+.fmpx-levels {
+  padding: calc(4 * var(--fmpx-p)) calc(8 * var(--fmpx-p)) calc(30 * var(--fmpx-p));
+}
+.fmpx-level[hidden] {
+  display: none;
+}
+.fmpx-season {
+  margin: calc(8 * var(--fmpx-p)) 0 calc(4 * var(--fmpx-p));
+}
+.fmpx-season h2 {
+  margin: 0 0 calc(5 * var(--fmpx-p));
+  font-size: inherit;
+  display: -webkit-box;
+  display: flex;
+  -webkit-box-align: start;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.fmpx-season h2 .fmpx-t:first-child {
+  margin-right: calc(5 * var(--fmpx-p));
+  -webkit-box-flex: 0;
+  flex: none;
+}
+
+.fmpx-grid {
+  display: -ms-grid;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, calc(80 * var(--fmpx-p)));
+  grid-gap: calc(7 * var(--fmpx-p));
+  gap: calc(7 * var(--fmpx-p));
+  padding: calc(5 * var(--fmpx-p));
+}
+
+/* 一集一格直式小卡（9:16） */
+.fmpx-card {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: calc(80 * var(--fmpx-p));
+  height: calc(142 * var(--fmpx-p));
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  touch-action: manipulation;
+  --fmpx-bc: var(--fmpx-beige);
+  --fmpx-fill: var(--fmpx-deep);
+}
+.fmpx-card.fmpx-off {
+  cursor: default;
+  --fmpx-bc: var(--fmpx-line);
+  --fmpx-fill: var(--fmpx-panel);
+}
+.fmpx-thumb {
+  position: absolute;
+  top: var(--fmpx-b);
+  left: var(--fmpx-b);
+  width: calc(100% - 2 * var(--fmpx-b));
+  height: calc(100% - 2 * var(--fmpx-b));
+  object-fit: cover;
+  image-rendering: pixelated;
+  display: block;
+}
+.fmpx-card-top,
+.fmpx-card-bot {
+  position: absolute;
+  left: var(--fmpx-b);
+  right: var(--fmpx-b);
+  padding: calc(2 * var(--fmpx-p)) calc(2 * var(--fmpx-p));
+}
+.fmpx-card-top {
+  top: var(--fmpx-b);
+}
+.fmpx-card-bot {
+  bottom: var(--fmpx-b);
+}
+.fmpx-card:not(.fmpx-off) .fmpx-card-top,
+.fmpx-card:not(.fmpx-off) .fmpx-card-bot {
+  background: rgba(13, 10, 21, 0.82);
+}
+.fmpx-card-top .fmpx-t + .fmpx-t {
+  margin-top: var(--fmpx-b);
+}
+.fmpx-card-bot .fmpx-t {
+  margin-left: auto;
+}
+.fmpx-card-bot .fmpx-t + .fmpx-t {
+  margin-top: var(--fmpx-a);
+}
+
+/* 現在選的那一格：黃框一放一縮 */
+.fmpx-card.fmpx-cur::after {
+  content: "";
+  position: absolute;
+  top: calc(-3 * var(--fmpx-p));
+  left: calc(-3 * var(--fmpx-p));
+  right: calc(-3 * var(--fmpx-p));
+  bottom: calc(-3 * var(--fmpx-p));
+  border: var(--fmpx-b) solid var(--fmpx-yellow);
+  -webkit-clip-path: var(--fmpx-stair);
+  clip-path: var(--fmpx-stair);
+  pointer-events: none;
+  -webkit-animation: fmpx-pulse 1s steps(1, end) infinite;
+  animation: fmpx-pulse 1s steps(1, end) infinite;
+}
+@-webkit-keyframes fmpx-pulse {
+  0% { top: calc(-3 * var(--fmpx-p)); left: calc(-3 * var(--fmpx-p)); right: calc(-3 * var(--fmpx-p)); bottom: calc(-3 * var(--fmpx-p)); }
+  50% { top: calc(-5 * var(--fmpx-p)); left: calc(-5 * var(--fmpx-p)); right: calc(-5 * var(--fmpx-p)); bottom: calc(-5 * var(--fmpx-p)); }
+}
+@keyframes fmpx-pulse {
+  0% { top: calc(-3 * var(--fmpx-p)); left: calc(-3 * var(--fmpx-p)); right: calc(-3 * var(--fmpx-p)); bottom: calc(-3 * var(--fmpx-p)); }
+  50% { top: calc(-5 * var(--fmpx-p)); left: calc(-5 * var(--fmpx-p)); right: calc(-5 * var(--fmpx-p)); bottom: calc(-5 * var(--fmpx-p)); }
+}
+
+/* 最上面一區「可以看的」：和下面各季用一條粗線隔開 */
+.fmpx-ready {
+  padding-bottom: calc(6 * var(--fmpx-p));
+  border-bottom: var(--fmpx-b) solid var(--fmpx-line);
+}
+.fmpx-ready h2 {
+  -webkit-box-align: center;
+  align-items: center;
+}
+.fmpx-ready-none {
+  padding: calc(6 * var(--fmpx-p)) calc(5 * var(--fmpx-p));
+}
+
+.fmpx-notyet-box {
+  display: inline-block;
+  margin: calc(10 * var(--fmpx-p)) calc(5 * var(--fmpx-p));
+  padding: calc(14 * var(--fmpx-p)) calc(18 * var(--fmpx-p));
+  --fmpx-bc: var(--fmpx-line);
+}
+
+/* ---------------- 播放器 ---------------- */
+.fmpx-player {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--fmpx-pw, 40%);
+  display: -webkit-box;
+  display: flex;
+  -webkit-box-orient: vertical;
+  flex-direction: column;
+  -webkit-box-pack: center;
+  justify-content: center;
+  -webkit-box-align: center;
+  align-items: center;
+  padding: calc(4 * var(--fmpx-p));
+  background-color: var(--fmpx-bg);
+  border-left: var(--fmpx-b) solid var(--fmpx-line);
+}
+.fmpx-port .fmpx-player {
+  position: fixed;
+  left: 0;
+  width: 100%;
+  height: var(--fmpx-vh, 100vh);
+  z-index: 20;
+  border-left: 0;
+  background-image: url("../ui/bg_tile.png");
+  background-size: calc(8 * var(--fmpx-p)) calc(8 * var(--fmpx-p));
+  visibility: hidden;
+}
+.fmpx-port.fmpx-open .fmpx-player {
+  visibility: visible;
+}
+.fmpx-port.fmpx-open .fmpx-select {
+  visibility: hidden;
+}
+
+.fmpx-ptop {
+  width: var(--fmpx-cw, 100%);
+  min-height: 44px;
+  display: -webkit-box;
+  display: flex;
+  -webkit-box-align: center;
+  align-items: center;
+  margin-bottom: calc(3 * var(--fmpx-p));
+}
+.fmpx-ptop .fmpx-back {
+  display: none;
+  margin-right: calc(5 * var(--fmpx-p));
+  -webkit-box-flex: 0;
+  flex: none;
+}
+.fmpx-port .fmpx-ptop .fmpx-back {
+  display: -webkit-inline-box;
+  display: inline-flex;
+}
+.fmpx-headtitle {
+  -webkit-box-flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+.fmpx-back .fmpx-t:first-child {
+  margin-right: var(--fmpx-b);
+}
+
+.fmpx-stage {
+  position: relative;
+  width: 100%;
+  display: -webkit-box;
+  display: flex;
+  -webkit-box-pack: center;
+  justify-content: center;
+}
+
+/* 遊戲機螢幕框 */
+.fmpx-screen {
+  position: relative;
+  width: var(--fmpx-sw, 270px);
+  height: var(--fmpx-sh, 480px);
+  -webkit-box-sizing: content-box;
+  box-sizing: content-box;
+  padding: calc(3 * var(--fmpx-p));
+  --fmpx-bc: var(--fmpx-line);
+  --fmpx-fill: var(--fmpx-deep);
+  cursor: pointer;
+}
+.fmpx-screen::before {
+  border-width: calc(3 * var(--fmpx-p));
+}
+.fmpx-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.fmpx-empty,
+.fmpx-big {
+  position: absolute;
+  top: calc(3 * var(--fmpx-p));
+  left: calc(3 * var(--fmpx-p));
+  right: calc(3 * var(--fmpx-p));
+  bottom: calc(3 * var(--fmpx-p));
+  display: -webkit-box;
+  display: flex;
+  -webkit-box-orient: vertical;
+  flex-direction: column;
+  -webkit-box-align: center;
+  align-items: center;
+  -webkit-box-pack: center;
+  justify-content: center;
+}
+.fmpx-empty {
+  background: var(--fmpx-deep);
+}
+.fmpx-empty .fmpx-t + .fmpx-t {
+  margin-top: calc(6 * var(--fmpx-p));
+}
+.fmpx-blink {
+  -webkit-animation: fmpx-blink 1.2s steps(1, end) infinite;
+  animation: fmpx-blink 1.2s steps(1, end) infinite;
+}
+/* 閃爍用透明度，不用 visibility：動畫裡寫 visibility: visible 會蓋過父層的 hidden，
+   直式選關時藏起來的播放器裡那個箭頭就會跑出來 */
+@-webkit-keyframes fmpx-blink {
+  0% { opacity: 1; }
+  50% { opacity: 0; }
+}
+@keyframes fmpx-blink {
+  0% { opacity: 1; }
+  50% { opacity: 0; }
+}
+.fmpx-big {
+  pointer-events: none;
+}
+.fmpx-bigbox {
+  padding: calc(6 * var(--fmpx-p)) calc(8 * var(--fmpx-p));
+  --fmpx-fill: rgba(13, 10, 21, 0.85);
+  display: -webkit-box;
+  display: flex;
+  -webkit-box-orient: vertical;
+  flex-direction: column;
+  -webkit-box-align: center;
+  align-items: center;
+}
+.fmpx-bigbox .fmpx-t + .fmpx-t {
+  margin-top: calc(4 * var(--fmpx-p));
+}
+.fmpx-root [hidden] {
+  display: none !important;
+}
+
+/* 直式留邊的上一支／下一支大按鈕 */
+.fmpx-side {
+  position: absolute;
+  top: 50%;
+  -webkit-transform: translateY(-50%);
+  transform: translateY(-50%);
+  width: var(--fmpx-gw, 100px);
+  min-height: calc(90 * var(--fmpx-p));
+  -webkit-box-orient: vertical;
+  flex-direction: column;
+  display: none;
+}
+.fmpx-side .fmpx-t + .fmpx-t {
+  margin-top: calc(4 * var(--fmpx-p));
+}
+.fmpx-side-prev {
+  left: 0;
+}
+.fmpx-side-next {
+  right: 0;
+}
+.fmpx-port.fmpx-gutter .fmpx-side {
+  display: -webkit-box;
+  display: flex;
+}
+.fmpx-side[disabled] {
+  visibility: hidden;
+}
+.fmpx-side .fmpx-side-title {
+  display: none;
+}
+.fmpx-gutter-wide .fmpx-side .fmpx-side-title {
+  display: block;
+}
+
+/* 控制列 */
+.fmpx-ctrl {
+  width: var(--fmpx-cw, 100%);
+  margin-top: calc(4 * var(--fmpx-p));
+}
+.fmpx-row {
+  display: -webkit-box;
+  display: flex;
+  -webkit-box-align: center;
+  align-items: center;
+  -webkit-box-pack: center;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.fmpx-row + .fmpx-row {
+  margin-top: calc(3 * var(--fmpx-p));
+}
+.fmpx-row .fmpx-btn {
+  margin: 0 calc(2 * var(--fmpx-p));
+}
+.fmpx-bar {
+  -webkit-box-flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 44px;
+  min-height: calc(18 * var(--fmpx-p));
+  display: -webkit-box;
+  display: flex;
+  -webkit-box-align: center;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+}
+.fmpx-cells {
+  position: relative;
+  width: 100%;
+  height: calc(10 * var(--fmpx-p));
+  display: -webkit-box;
+  display: flex;
+  padding: var(--fmpx-a);
+  background: var(--fmpx-deep);
+  border: var(--fmpx-a) solid var(--fmpx-gray);
+}
+.fmpx-cell {
+  -webkit-box-flex: 1;
+  flex: 1 1 0;
+  margin-right: var(--fmpx-a);
+  background: var(--fmpx-line);
+}
+.fmpx-cell:last-child {
+  margin-right: 0;
+}
+.fmpx-cell.fmpx-on {
+  background: var(--fmpx-text);
+}
+.fmpx-time {
+  display: -webkit-box;
+  display: flex;
+  margin-left: calc(4 * var(--fmpx-p));
+  -webkit-box-flex: 0;
+  flex: none;
+}
+.fmpx-glyph {
+  display: -webkit-box;
+  display: flex;
+  -webkit-box-pack: center;
+  justify-content: center;
+}
+.fmpx-vers {
+  display: -webkit-box;
+  display: flex;
+}
+.fmpx-vers[hidden] {
+  display: none;
+}
+.fmpx-ctrl.fmpx-idle .fmpx-btn,
+.fmpx-ctrl.fmpx-idle .fmpx-bar {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+/* ---------------- 上鎖版 ---------------- */
+.fmpx-h1 {
+  display: -webkit-box;
+  display: flex;
+  -webkit-box-align: center;
+  align-items: center;
+}
+.fmpx-lockbtn {
+  margin-left: auto;
+}
+
+/* 鎖門畫面：頁名、提示、格子、數字鍵，置中 */
+.fmpx-gate {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  overflow: auto;
+  display: -webkit-box;
+  display: flex;
+  -webkit-box-orient: vertical;
+  flex-direction: column;
+  -webkit-box-align: center;
+  align-items: center;
+  -webkit-box-pack: center;
+  justify-content: center;
+  padding: calc(8 * var(--fmpx-p));
+}
+.fmpx-gate-row .fmpx-gate {
+  -webkit-box-orient: horizontal;
+  flex-direction: row;
+}
+.fmpx-gate-col {
+  display: -webkit-box;
+  display: flex;
+  -webkit-box-orient: vertical;
+  flex-direction: column;
+  -webkit-box-align: center;
+  align-items: center;
+  margin: calc(6 * var(--fmpx-p));
+}
+.fmpx-gate .fmpx-h1 {
+  margin: 0 0 calc(8 * var(--fmpx-p));
+}
+.fmpx-gate-msg {
+  min-height: calc(20 * var(--fmpx-p));
+  margin-bottom: calc(6 * var(--fmpx-p));
+}
+.fmpx-gcells {
+  display: -webkit-box;
+  display: flex;
+}
+.fmpx-gcell {
+  display: block;
+  width: calc(14 * var(--fmpx-p));
+  height: calc(16 * var(--fmpx-p));
+  margin: 0 calc(2 * var(--fmpx-p));
+  --fmpx-bc: var(--fmpx-gray);
+  --fmpx-fill: var(--fmpx-deep);
+}
+.fmpx-gcell.fmpx-gon {
+  --fmpx-bc: var(--fmpx-text);
+  --fmpx-fill: var(--fmpx-text);
+}
+.fmpx-shake {
+  -webkit-animation: fmpx-shake 0.36s steps(1, end) 1;
+  animation: fmpx-shake 0.36s steps(1, end) 1;
+}
+@-webkit-keyframes fmpx-shake {
+  0% { -webkit-transform: translateX(calc(-4 * var(--fmpx-p))); transform: translateX(calc(-4 * var(--fmpx-p))); }
+  25% { -webkit-transform: translateX(calc(4 * var(--fmpx-p))); transform: translateX(calc(4 * var(--fmpx-p))); }
+  50% { -webkit-transform: translateX(calc(-2 * var(--fmpx-p))); transform: translateX(calc(-2 * var(--fmpx-p))); }
+  75% { -webkit-transform: translateX(calc(2 * var(--fmpx-p))); transform: translateX(calc(2 * var(--fmpx-p))); }
+  100% { -webkit-transform: none; transform: none; }
+}
+@keyframes fmpx-shake {
+  0% { transform: translateX(calc(-4 * var(--fmpx-p))); }
+  25% { transform: translateX(calc(4 * var(--fmpx-p))); }
+  50% { transform: translateX(calc(-2 * var(--fmpx-p))); }
+  75% { transform: translateX(calc(2 * var(--fmpx-p))); }
+  100% { transform: none; }
+}
+.fmpx-keypad {
+  display: -ms-grid;
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  grid-gap: calc(4 * var(--fmpx-p));
+  gap: calc(4 * var(--fmpx-p));
+  margin: calc(6 * var(--fmpx-p));
+}
+.fmpx-key {
+  min-width: 56px;
+  min-height: 56px;
+  width: calc(32 * var(--fmpx-p));
+  height: calc(32 * var(--fmpx-p));
+  padding: 0;
+}
+
+/* 尊重「減少動態效果」 */
+@media (prefers-reduced-motion: reduce) {
+  .fmpx-shake,
+  .fmpx-card.fmpx-cur::after,
+  .fmpx-blink {
+    -webkit-animation: none;
+    animation: none;
+  }
+}
