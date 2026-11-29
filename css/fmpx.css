@@ -165,6 +165,8 @@
 .fmpx-tabs {
   display: -webkit-box;
   display: flex;
+  flex-wrap: wrap;
+  row-gap: calc(3 * var(--fmpx-p));
   margin-right: calc(6 * var(--fmpx-p));
 }
 .fmpx-tab {
@@ -682,6 +684,228 @@
   width: calc(32 * var(--fmpx-p));
   height: calc(32 * var(--fmpx-p));
   padding: 0;
+}
+
+/* ---------------- 選擇題 ----------------
+   題目卡裡的像素單位是 --fmpx-qu（js 依可用寬高設，通常和頁面一樣或大一級），
+   所以邊框、留白要在這裡重算一次（--fmpx-p、--fmpx-a、--fmpx-b、階梯角）。 */
+.fmpx-root {
+  --fmpx-green: #6EC95C;
+  --fmpx-red: #E85C4C;
+}
+.fmpx-tab-quiz {
+  margin-left: calc(3 * var(--fmpx-p));
+}
+.fmpx-quiz {
+  --fmpx-p: calc(var(--fmpx-qu, var(--fmpx-u)) * 1px);
+  --fmpx-a: var(--fmpx-p);
+  --fmpx-b: calc(2 * var(--fmpx-p));
+  --fmpx-stair: polygon(0 var(--fmpx-b), var(--fmpx-a) var(--fmpx-b), var(--fmpx-a) var(--fmpx-a), var(--fmpx-b) var(--fmpx-a), var(--fmpx-b) 0,
+    calc(100% - var(--fmpx-b)) 0, calc(100% - var(--fmpx-b)) var(--fmpx-a), calc(100% - var(--fmpx-a)) var(--fmpx-a), calc(100% - var(--fmpx-a)) var(--fmpx-b), 100% var(--fmpx-b),
+    100% calc(100% - var(--fmpx-b)), calc(100% - var(--fmpx-a)) calc(100% - var(--fmpx-b)), calc(100% - var(--fmpx-a)) calc(100% - var(--fmpx-a)), calc(100% - var(--fmpx-b)) calc(100% - var(--fmpx-a)), calc(100% - var(--fmpx-b)) 100%,
+    var(--fmpx-b) 100%, var(--fmpx-b) calc(100% - var(--fmpx-a)), var(--fmpx-a) calc(100% - var(--fmpx-a)), var(--fmpx-a) calc(100% - var(--fmpx-b)), 0 calc(100% - var(--fmpx-b)));
+  --fmpx-bc: var(--fmpx-gray);
+  --fmpx-fill: var(--fmpx-deep);
+  display: -webkit-box;
+  display: flex;
+  -webkit-box-orient: vertical;
+  flex-direction: column;
+  width: calc(176 * var(--fmpx-p));
+  max-width: 100%;
+  margin: auto;
+  padding: calc(5 * var(--fmpx-p));
+  -webkit-box-flex: 0;
+  flex: none;
+}
+.fmpx-qhead {
+  display: -webkit-box;
+  display: flex;
+  -webkit-box-align: center;
+  align-items: center;
+  -webkit-box-pack: justify;
+  justify-content: space-between;
+  min-height: 44px;
+  margin-bottom: calc(3 * var(--fmpx-p));
+}
+.fmpx-qhead .fmpx-btn {
+  margin-left: calc(3 * var(--fmpx-p));
+}
+.fmpx-qsmall {
+  padding: calc(3 * var(--fmpx-p)) calc(4 * var(--fmpx-p));
+}
+.fmpx-qline {
+  margin: calc(2 * var(--fmpx-p)) 0;
+}
+.fmpx-qgap {
+  margin-top: calc(6 * var(--fmpx-p));
+}
+.fmpx-qsrc {
+  margin: calc(2 * var(--fmpx-p)) 0 calc(2 * var(--fmpx-p));
+  padding: calc(3 * var(--fmpx-p));
+  background: var(--fmpx-panel);
+}
+.fmpx-qsrc-row {
+  display: -webkit-box;
+  display: flex;
+  -webkit-box-align: center;
+  align-items: center;
+}
+.fmpx-qsrc-row .fmpx-t + .fmpx-t {
+  margin-left: calc(3 * var(--fmpx-p));
+}
+.fmpx-qsrc > .fmpx-t {
+  margin-top: calc(2 * var(--fmpx-p));
+}
+/* 題目：先留兩行的高度，一行和兩行的題目選項位置一樣 */
+.fmpx-qq {
+  min-height: calc(30 * var(--fmpx-p));
+  margin: calc(4 * var(--fmpx-p)) 0 calc(3 * var(--fmpx-p));
+}
+.fmpx-qopts {
+  display: -webkit-box;
+  display: flex;
+  -webkit-box-orient: vertical;
+  flex-direction: column;
+}
+.fmpx-root .fmpx-qopt {
+  display: -webkit-box;
+  display: flex;
+  -webkit-box-orient: vertical;
+  flex-direction: column;
+  -webkit-box-align: start;
+  align-items: flex-start;
+  width: 100%;
+  min-height: 48px;
+  padding: calc(5 * var(--fmpx-p)) calc(6 * var(--fmpx-p));
+  margin-top: calc(3 * var(--fmpx-p));
+  text-align: left;
+}
+.fmpx-qopt .fmpx-t + .fmpx-t {
+  margin-top: calc(3 * var(--fmpx-p));
+}
+.fmpx-qopt[aria-disabled="true"] {
+  cursor: default;
+}
+.fmpx-btn.fmpx-qok {
+  --fmpx-bc: var(--fmpx-green);
+  --fmpx-fill: #17301B;
+}
+.fmpx-btn.fmpx-qng {
+  --fmpx-bc: var(--fmpx-red);
+  --fmpx-fill: #3A1719;
+}
+.fmpx-btn.fmpx-qok::before {
+  border-color: var(--fmpx-green);
+}
+.fmpx-btn.fmpx-qng::before {
+  border-color: var(--fmpx-red);
+}
+.fmpx-btn.fmpx-qoff {
+  opacity: 0.45;
+}
+.fmpx-qfb {
+  display: -webkit-box;
+  display: flex;
+  -webkit-box-align: center;
+  align-items: center;
+  -webkit-box-pack: justify;
+  justify-content: space-between;
+  min-height: 44px;
+  margin-top: calc(5 * var(--fmpx-p));
+}
+.fmpx-qbig {
+  display: -webkit-box;
+  display: flex;
+  -webkit-box-pack: center;
+  justify-content: center;
+  margin: calc(5 * var(--fmpx-p)) 0;
+}
+.fmpx-qbtns {
+  display: -webkit-box;
+  display: flex;
+  flex-wrap: wrap;
+  -webkit-box-pack: center;
+  justify-content: center;
+  margin-top: calc(5 * var(--fmpx-p));
+}
+.fmpx-qbtns .fmpx-btn {
+  margin: calc(2 * var(--fmpx-p));
+}
+.fmpx-qsizes {
+  display: -ms-grid;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-gap: calc(4 * var(--fmpx-p));
+  gap: calc(4 * var(--fmpx-p));
+  margin-top: calc(4 * var(--fmpx-p));
+}
+.fmpx-qsizes .fmpx-btn {
+  min-height: 52px;
+  padding: calc(7 * var(--fmpx-p)) calc(5 * var(--fmpx-p));
+}
+/* 影片後面的題目：蓋住整個播放區（含左右留邊的上一支／下一支） */
+.fmpx-qlayer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 4;
+  display: -webkit-box;
+  display: flex;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  /* 完全不透明：停住的那一格（字幕）不可以透出來洩題 */
+  background-color: var(--fmpx-bg);
+  background-image: url("../ui/bg_tile.png");
+  background-size: calc(8 * var(--fmpx-p)) calc(8 * var(--fmpx-p));
+}
+/* 測驗做題時，卡片最下面那一行：「不做了，回選單」靠右 */
+.fmpx-qfoot {
+  display: -webkit-box;
+  display: flex;
+  -webkit-box-pack: end;
+  justify-content: flex-end;
+  margin-top: calc(4 * var(--fmpx-p));
+}
+.fmpx-qhead > * {
+  min-width: 0;
+}
+/* 「測驗」分頁：左欄只放簡短說明 */
+.fmpx-qintro {
+  padding: calc(8 * var(--fmpx-p)) calc(5 * var(--fmpx-p));
+}
+.fmpx-qintro .fmpx-t + .fmpx-t {
+  margin-top: calc(5 * var(--fmpx-p));
+}
+/* 選題數、做題的那一大塊：橫式從右邊蓋住播放區（比播放區寬），直式蓋在頁首下面、整個寬度 */
+.fmpx-qbank {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--fmpx-qw, 60%);
+  z-index: 6;
+  display: -webkit-box;
+  display: flex;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: calc(4 * var(--fmpx-p));
+  background-color: var(--fmpx-bg);
+  background-image: url("../ui/bg_tile.png");
+  background-size: calc(8 * var(--fmpx-p)) calc(8 * var(--fmpx-p));
+  border-left: var(--fmpx-b) solid var(--fmpx-line);
+}
+.fmpx-land.fmpx-qmode .fmpx-select {
+  right: var(--fmpx-qw, 60%);
+}
+.fmpx-port .fmpx-qbank {
+  left: 0;
+  width: auto;
+  top: var(--fmpx-headh, 0px);
+  border-left: 0;
 }
 
 /* 尊重「減少動態效果」 */

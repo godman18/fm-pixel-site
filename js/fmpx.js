@@ -147,6 +147,18 @@
       tabs.appendChild(b);
       ui.tabs[lv.id] = b;
     });
+    /* 「測驗」分頁（綜合題庫）：和階的分頁同一排、放最後 */
+    if (quizOn()) {
+      var qt = el('button', 'fmpx-btn fmpx-px fmpx-tab fmpx-tab-quiz', {
+        type: 'button', role: 'tab', id: 'fmpx-tab-quiz',
+        'aria-controls': 'fmpx-level-quiz', 'aria-selected': 'false'
+      }, timg('tab_quiz'));
+      qt.addEventListener('click', function () {
+        setLevel('quiz');
+      });
+      tabs.appendChild(qt);
+      ui.tabs.quiz = qt;
+    }
     row.appendChild(tabs);
     ui.count = el('div', 'fmpx-count', { 'aria-live': 'polite' });
     row.appendChild(ui.count);
@@ -195,6 +207,18 @@
       levels.appendChild(p);
       ui.panels[lv.id] = p;
     });
+    if (quizOn()) {
+      var qp = el('div', 'fmpx-level fmpx-qpanel', { role: 'tabpanel', id: 'fmpx-level-quiz', 'aria-labelledby': 'fmpx-tab-quiz' });
+      qp.hidden = true;
+      /* 左欄只放簡短說明；選題數和做題在右邊那一大塊（ui.qbank，橫式蓋在播放區上、直式蓋在頁首下面） */
+      qp.appendChild(el('div', 'fmpx-qintro', null,
+        timg('quiz_ui_bank_title'), timg('quiz_ui_count'), timg('quiz_ui_pick_hint'), timg('quiz_ui_intro')));
+      levels.appendChild(qp);
+      ui.panels.quiz = qp;
+      ui.qbank = el('div', 'fmpx-qbank', { role: 'region', 'aria-label': '綜合題庫' });
+      ui.qbank.hidden = true;
+      bankQ = newQuiz('bank', ui.qbank);
+    }
     sel.appendChild(levels);
     ui.select = sel;
     return sel;
@@ -237,6 +261,12 @@
   }
 
   function setLevel(id) {
+    if (id === 'quiz' && !ui.tabs.quiz) {
+      return;
+    }
+    if (id !== 'quiz') {
+      st.lastLevel = id;
+    }
     st.level = id;
     D.levels.forEach(function (lv) {
       var on = lv.id === id;
@@ -249,6 +279,28 @@
         }
       }
     });
+    if (ui.tabs.quiz) {
+      var qon = id === 'quiz';
+      ui.tabs.quiz.setAttribute('aria-selected', qon ? 'true' : 'false');
+      ui.panels.quiz.hidden = !qon;
+      ui.qbank.hidden = !qon;
+      root.classList.toggle('fmpx-qmode', qon);
+      if (qon) {
+        ui.count.innerHTML = '';
+        if (TX.quiz_ui_count && quizTotal() > 0) {
+          ui.count.appendChild(timg('quiz_ui_count'));
+        }
+        ui.select.scrollTop = 0;
+        /* 右邊那一塊蓋住播放區：正在播就先停 */
+        if (video && !video.paused) {
+          video.pause();
+        }
+        if (!bankQ.card) {
+          renderQuiz(bankQ);
+        }
+        layout();
+      }
+    }
   }
 
   /* ---------------- 播放器 ---------------- */
@@ -322,6 +374,10 @@
     stage.appendChild(ui.sidePrev);
     stage.appendChild(screen);
     stage.appendChild(ui.sideNext);
+    /* 影片後面的選擇題：蓋在播放區上（含左右留邊），做完或跳過才拿掉 */
+    ui.qlayer = el('div', 'fmpx-qlayer');
+    ui.qlayer.hidden = true;
+    stage.appendChild(ui.qlayer);
     pl.appendChild(stage);
 
     var ctrl = el('div', 'fmpx-ctrl fmpx-idle');
@@ -369,6 +425,12 @@
     r2.appendChild(ui.prev);
     r2.appendChild(ui.play);
     r2.appendChild(ui.next);
+    /* 「做題目」：不用等播完，直接做這一支的題目（這一支沒有題目就不顯示） */
+    /* 題庫是空的：按鈕一直藏著，也不放字圖 */
+    ui.qdo = el('button', 'fmpx-btn fmpx-px fmpx-qdo', { type: 'button' }, quizOn() ? timg('quiz_ui_do') : null);
+    ui.qdo.addEventListener('click', openEpQuiz);
+    ui.qdo.hidden = true;
+    r2.appendChild(ui.qdo);
     ui.vers = el('div', 'fmpx-vers', { role: 'group', 'aria-label': '版本' });
     ui.vers.hidden = true;
     r2.appendChild(ui.vers);
@@ -447,6 +509,23 @@
     }
     root.style.setProperty('--fmpx-sw', sw + 'px');
     root.style.setProperty('--fmpx-sh', sh + 'px');
+    /* 測驗那一大塊：橫式時從右邊蓋住播放區、比播放區寬（左欄留 4 成給說明和分頁）；
+       直式時蓋在頁首下面、整個寬度 */
+    if (ui.qbank) {
+      root.style.setProperty('--fmpx-qw', Math.max(pw || 0, Math.round(vw * 0.6)) + 'px');
+      root.style.setProperty('--fmpx-headh', (ui.select.firstChild.offsetHeight || 0) + 'px');
+    }
+    /* 畫面大小變了：題目卡重新算要放大幾倍 */
+    if (epQ) {
+      epQ.kq = 0;
+    }
+    if (bankQ) {
+      bankQ.kq = 0;
+    }
+    fitQuiz(epQ);
+    if (st.level === 'quiz') {
+      fitQuiz(bankQ);
+    }
   }
 
   /* ---------------- 選片、播放 ---------------- */
@@ -467,6 +546,7 @@
     }
     var v = verOf(e, opts.ver || (st.cur === id ? st.ver : e.versions[0].key));
     var changed = st.cur !== id || st.ver !== v.key;
+    closeEpQuiz();
     /* 同一支在「可以看的」和下面季裡各有一張卡，兩張都標黃 */
     (cardsOf[st.cur] || []).forEach(function (c) {
       c.classList.remove('fmpx-cur');
@@ -474,9 +554,11 @@
     });
     st.cur = id;
     st.ver = v.key;
-    if (levelOf[id] !== st.level) {
+    /* 正在「測驗」分頁時不把分頁換走（橫式時右邊播片、左邊照樣做題） */
+    if (st.level !== 'quiz' && levelOf[id] !== st.level) {
       setLevel(levelOf[id]);
     }
+    ui.qdo.hidden = !epHasQuiz(id);
     (cardsOf[id] || []).forEach(function (c) {
       c.classList.add('fmpx-cur');
       c.setAttribute('aria-current', 'true');
@@ -686,7 +768,11 @@
   }
 
   function bindVideo() {
-    video.addEventListener('play', renderPlayState);
+    video.addEventListener('play', function () {
+      /* 做題途中又按了播放：題目收起來 */
+      closeEpQuiz();
+      renderPlayState();
+    });
     video.addEventListener('playing', renderPlayState);
     video.addEventListener('pause', renderPlayState);
     video.addEventListener('loadedmetadata', function () {
@@ -710,6 +796,10 @@
       setEnded(true);
       renderProgress(1);
       renderPlayState();
+      /* 播完：這一支有題目就出題 */
+      if (!st.dragging && epHasQuiz(st.cur)) {
+        openEpQuiz();
+      }
     });
   }
 
@@ -793,6 +883,334 @@
     });
   }
 
+  /* ---------------- 選擇題 ----------------
+     影片後面：這一支的題目，二選一（mode 'ep'，蓋在播放區上）。
+     「測驗」分頁：從做好的片的全部題目隨機抽，四選一（mode 'bank'）。
+     出題、抽題的邏輯在 js/fmpx_quiz.js（window.FMPX_QUIZ）。字圖都是 build_site.py 先畫好的。 */
+  var QZ = window.FMPX_QUIZ || null;
+  var QSTORE = 'fmpx-quiz-v1';
+  /* 題目卡寬幾個像素單位（題目一行 13 個字＝156，加邊框和留白） */
+  var QW = 176;
+  var epQ = null;
+  var bankQ = null;
+
+  function quizOn() {
+    /* 題庫是空的（做好的片沒有任何一題）就整個關掉：沒有「測驗」分頁、沒有「做題目」、播完不出題 */
+    return !!(QZ && D && D.quiz && D.quiz.episodes && QZ.enabled(D.quiz, D.order));
+  }
+
+  function epHasQuiz(id) {
+    /* 影片後面要出的題（after !== false、最多 3 題）有 1 題以上才算 */
+    return !!id && quizOn() && QZ.hasEpQuiz(D.quiz, id);
+  }
+
+  function quizTotal() {
+    return quizOn() ? QZ.pool(D.quiz, D.order).length : 0;
+  }
+
+  /* 每支最近一次答對幾題，只存在這台裝置的瀏覽器（不送到任何地方） */
+  function loadScores() {
+    try {
+      var m = JSON.parse(localStorage.getItem(QSTORE) || '{}');
+      return (m && typeof m === 'object') ? m : {};
+    } catch (err) {
+      return {};
+    }
+  }
+
+  function saveScore(ep, s, n) {
+    try {
+      var m = loadScores();
+      m[ep] = { s: s, n: n };
+      localStorage.setItem(QSTORE, JSON.stringify(m));
+    } catch (err) {
+      /* 私密瀏覽等情況存不了，沒關係 */
+    }
+  }
+
+  function newQuiz(mode, host) {
+    return { mode: mode, host: host, card: null, list: null, i: 0, score: 0, picked: -1, done: false, k: U };
+  }
+
+  function qBtn(cls, key, fn) {
+    var b = el('button', 'fmpx-btn fmpx-px' + (cls ? ' ' + cls : ''), { type: 'button' }, timg(key, 1, null));
+    b.addEventListener('click', fn);
+    return b;
+  }
+
+  /* 題目卡裡的字圖一律用 k 倍（k 由 fitQuiz 依可用的寬高決定），邊框也跟著 k */
+  function applyQu(S, k) {
+    S.k = k;
+    S.card.style.setProperty('--fmpx-qu', String(k));
+    var list = S.card.querySelectorAll('img[data-fmpx-k]');
+    for (var i = 0; i < list.length; i++) {
+      list[i].setAttribute('data-fmpx-m', String(k / U));
+      sizeImg(list[i]);
+    }
+  }
+
+  function fitQuiz(S) {
+    if (!S || !S.card || !S.host.offsetWidth) {
+      return;
+    }
+    var bank = S.mode === 'bank';
+    /* 測驗那一大塊四周留 4 個單位（.fmpx-qbank 的 padding） */
+    var pad = bank ? 8 * U : 0;
+    var w = S.host.clientWidth - pad;
+    var h = S.host.clientHeight - pad;
+    var asking = !!(S.list && !S.done);
+    /* 先照寬度放到最大（測驗最多比頁面大兩級、影片後面大一級） */
+    var k = Math.max(1, Math.min(U + (bank ? 2 : 1), Math.floor(w / QW)));
+    /* 做題途中只縮不放：一題一行、一題兩行時卡片不會忽大忽小 */
+    if (asking && S.kq) {
+      k = Math.min(k, S.kq);
+    }
+    applyQu(S, k);
+    /* 高度放不下就縮一級（最小 1，再放不下就在框裡捲）；
+       做題時多留 20 個單位給答錯時「正確答案」那一行，按下去之後才不會變小 */
+    var reserve = asking ? 20 : 0;
+    while (k > 1 && S.card.offsetHeight + reserve * k > h) {
+      k--;
+      applyQu(S, k);
+    }
+    if (asking) {
+      S.kq = k;
+    }
+  }
+
+  function renderQuiz(S) {
+    S.host.innerHTML = '';
+    var card = el('div', 'fmpx-quiz fmpx-px');
+    S.card = card;
+    var head = el('div', 'fmpx-qhead');
+    var bankAsking = S.mode === 'bank' && S.list && !S.done;
+    if (bankAsking) {
+      /* 測驗做題時：頁首放「第幾題／共幾題」（標題在左欄，省一行高度，字可以放大一級） */
+      head.appendChild(timg('quiz_ui_pos_' + (S.i + 1) + '_' + S.list.length, 1, null));
+    } else {
+      head.appendChild(timg(S.mode === 'ep' ? 'quiz_ui_title_ep' : 'quiz_ui_bank_title', 1, null));
+    }
+    if (S.mode === 'ep' && !S.done) {
+      head.appendChild(qBtn('fmpx-qsmall', 'quiz_ui_skip', closeEpQuiz));
+    }
+    /* 測驗做題時「不做了，回選單」放在卡片最下面（和頁首的「第幾題／共幾題」擺一行會擠出卡片） */
+    card.appendChild(head);
+    if (S.mode === 'bank' && !S.list) {
+      renderPick(S, card);
+    } else if (S.done) {
+      renderDone(S, card);
+    } else {
+      renderQuestion(S, card);
+    }
+    S.host.appendChild(card);
+    card.setAttribute('aria-label', S.mode === 'ep' ? '這一支的題目' : '綜合題庫');
+    card.setAttribute('role', 'group');
+    fitQuiz(S);
+    if (root.classList.contains('fmpx-kbd')) {
+      var f = card.querySelector('.fmpx-qopt, .fmpx-qbtns .fmpx-btn, .fmpx-qsizes .fmpx-btn:not([disabled])');
+      if (f) {
+        f.focus();
+      }
+    }
+  }
+
+  /* 測驗：先選這一輪做幾題（比不同主題數多的畫暗、不能點：一輪同一主題最多一題） */
+  function renderPick(S, card) {
+    var total = quizTotal();
+    var topics = QZ.topicCount(D.quiz, D.order);
+    if (!total) {
+      /* 題庫空的時候整個「測驗」分頁不會出現，這裡只是保險 */
+      return;
+    }
+    card.appendChild(el('div', 'fmpx-qline', null, timg('quiz_ui_count', 1, null)));
+    card.appendChild(el('div', 'fmpx-qline', null, timg('quiz_ui_pick_hint', 1, null)));
+    card.appendChild(el('div', 'fmpx-qline fmpx-qgap', null, timg('quiz_ui_pick_n', 1, null)));
+    var grid = el('div', 'fmpx-qsizes', { role: 'group', 'aria-label': '這一輪要做幾題' });
+    QZ.roundSizes(topics, D.quiz.sizes || [20, 30, 40, 50]).forEach(function (o) {
+      var key = 'quiz_ui_n' + o.n;
+      if (!TX[key]) {
+        return;
+      }
+      /* 題庫夠才能點；數字字圖沒畫（題庫不夠）也當不能點 */
+      var ok = o.ok && !!TX['quiz_ui_pos_1_' + o.n];
+      var b = qBtn('', key, function () {
+        startBank(S, o.n);
+      });
+      b.disabled = !ok;
+      if (!ok) {
+        b.setAttribute('aria-label', TX[key].alt + '（題庫還不夠）');
+      }
+      grid.appendChild(b);
+    });
+    card.appendChild(grid);
+  }
+
+  function startBank(S, n) {
+    S.list = QZ.drawRound(D.quiz, D.order, n);
+    S.i = 0;
+    S.score = 0;
+    S.picked = -1;
+    S.done = false;
+    renderQuiz(S);
+  }
+
+  function renderQuestion(S, card) {
+    var it = S.list[S.i];
+    var n = S.list.length;
+    if (S.mode !== 'bank') {
+      card.appendChild(el('div', 'fmpx-qline', null, timg('quiz_ui_pos_' + (S.i + 1) + '_' + n, 1, null)));
+    }
+    if (S.mode === 'bank' && films[it.ep]) {
+      var fe = films[it.ep];
+      card.appendChild(el('div', 'fmpx-qsrc', { 'aria-label': '出自 ' + it.ep + ' ' + fe.title },
+        el('div', 'fmpx-qsrc-row', null, timg('quiz_ui_from', 1, ''), timg(fe.text.no, 1, '')),
+        timg(fe.text.head, 1, '')));
+    }
+    card.appendChild(el('div', 'fmpx-qq', null, timg(it.q.q, 1, null)));
+    var opts = el('div', 'fmpx-qopts', { role: 'group', 'aria-label': '選項' });
+    S.btns = [];
+    it.choices.forEach(function (c, ci) {
+      var b = el('button', 'fmpx-btn fmpx-px fmpx-qopt', { type: 'button' }, timg(c.key, 1, null));
+      b.addEventListener('click', function () {
+        answer(S, ci);
+      });
+      S.btns.push(b);
+      opts.appendChild(b);
+    });
+    card.appendChild(opts);
+    S.fbImg = timg('quiz_ui_ok', 1, '');
+    S.fbNext = qBtn('', S.i + 1 < n ? 'quiz_ui_next' : 'quiz_ui_result', function () {
+      nextQ(S);
+    });
+    S.fb = el('div', 'fmpx-qfb', { 'aria-live': 'polite' }, S.fbImg, S.fbNext);
+    S.fb.style.visibility = 'hidden';
+    card.appendChild(S.fb);
+    if (S.mode === 'bank') {
+      card.appendChild(el('div', 'fmpx-qfoot', null, qBtn('fmpx-qsmall', 'quiz_ui_quit', quitBank)));
+    }
+  }
+
+  function answer(S, ci) {
+    if (S.picked >= 0) {
+      return;
+    }
+    S.picked = ci;
+    var it = S.list[S.i];
+    var ok = it.choices[ci].ok;
+    if (ok) {
+      S.score++;
+    }
+    it.choices.forEach(function (c, j) {
+      var b = S.btns[j];
+      b.setAttribute('aria-disabled', 'true');
+      if (c.ok) {
+        b.classList.add('fmpx-qok');
+        if (!ok) {
+          /* 選錯：把正確的那個標出來 */
+          b.appendChild(timg('quiz_ui_correct', 1, null));
+        }
+      } else if (j === ci) {
+        b.classList.add('fmpx-qng');
+      } else {
+        b.classList.add('fmpx-qoff');
+      }
+    });
+    setImgKey(S.fbImg, ok ? 'quiz_ui_ok' : 'quiz_ui_ng');
+    S.fbImg.alt = TX[ok ? 'quiz_ui_ok' : 'quiz_ui_ng'].alt;
+    S.fb.style.visibility = 'visible';
+    fitQuiz(S);
+    try {
+      S.fbNext.focus({ preventScroll: true });
+    } catch (err) {
+      S.fbNext.focus();
+    }
+  }
+
+  function nextQ(S) {
+    S.i++;
+    S.picked = -1;
+    if (S.i >= S.list.length) {
+      S.done = true;
+      if (S.mode === 'ep') {
+        saveScore(S.ep, S.score, S.list.length);
+      }
+    }
+    renderQuiz(S);
+    if (S.mode === 'bank') {
+      ui.select.scrollTop = 0;
+    }
+  }
+
+  function renderDone(S, card) {
+    var n = S.list.length;
+    card.appendChild(el('div', 'fmpx-qbig', null, timg('quiz_ui_done', 1, null)));
+    card.appendChild(el('div', 'fmpx-qbig', { 'aria-live': 'polite' }, timg('quiz_ui_score_' + S.score + '_' + n, 1, null)));
+    if (S.mode === 'ep' && S.last && TX['quiz_ui_last_' + S.last.s + '_' + S.last.n]) {
+      card.appendChild(el('div', 'fmpx-qbig', null, timg('quiz_ui_last_' + S.last.s + '_' + S.last.n, 1, null)));
+    }
+    var row = el('div', 'fmpx-qbtns');
+    if (S.mode === 'ep') {
+      row.appendChild(qBtn('', 'quiz_ui_again_watch', function () {
+        closeEpQuiz();
+        video.currentTime = 0;
+        playNow();
+      }));
+      row.appendChild(qBtn('', 'quiz_ui_menu', function () {
+        closeEpQuiz();
+        closeOverlay();
+      }));
+      var i = D.order.indexOf(S.ep);
+      if (i >= 0 && i < D.order.length - 1) {
+        row.appendChild(qBtn('', 'ui_next', function () {
+          closeEpQuiz();
+          step(1);
+        }));
+      }
+    } else {
+      row.appendChild(qBtn('', 'quiz_ui_again_round', function () {
+        S.list = null;
+        S.done = false;
+        renderQuiz(S);
+      }));
+      row.appendChild(qBtn('', 'quiz_ui_menu', quitBank));
+    }
+    card.appendChild(row);
+  }
+
+  /* 測驗：不做了／做完回選單＝回到原本那一階的分頁；下次進來重新選題數 */
+  function quitBank() {
+    bankQ.list = null;
+    bankQ.done = false;
+    bankQ.card = null;
+    bankQ.host.innerHTML = '';
+    setLevel(st.lastLevel || D.levels[0].id);
+  }
+
+  function openEpQuiz() {
+    if (!epHasQuiz(st.cur)) {
+      return;
+    }
+    if (!video.paused) {
+      video.pause();
+    }
+    var S = newQuiz('ep', ui.qlayer);
+    S.ep = st.cur;
+    S.list = QZ.epRound(D.quiz, st.cur);
+    S.last = loadScores()[st.cur] || null;
+    epQ = S;
+    ui.qlayer.hidden = false;
+    renderQuiz(S);
+  }
+
+  function closeEpQuiz() {
+    if (!epQ) {
+      return;
+    }
+    epQ = null;
+    ui.qlayer.hidden = true;
+    ui.qlayer.innerHTML = '';
+  }
+
   /* ---------------- 網址 # ---------------- */
   function writeHash() {
     var e = films[st.cur];
@@ -829,6 +1247,17 @@
     }
     if (k === 'Tab') {
       root.classList.add('fmpx-kbd');
+      return;
+    }
+    if (st.level === 'quiz') {
+      /* 測驗那一塊蓋住播放區：空白鍵、左右鍵不動後面的影片 */
+      return;
+    }
+    if (epQ) {
+      /* 影片後面的題目開著：Esc＝跳過題目；空白鍵、左右鍵不動影片 */
+      if (k === 'Escape' || k === 'Esc') {
+        closeEpQuiz();
+      }
       return;
     }
     if (k === ' ' || k === 'Spacebar') {
@@ -1299,6 +1728,9 @@
     root.innerHTML = '';
     root.appendChild(buildSelect());
     root.appendChild(buildPlayer());
+    if (ui.qbank) {
+      root.appendChild(ui.qbank);
+    }
     setLevel(D.levels[0].id);
     renderNav();
     ui.prev.disabled = true;
