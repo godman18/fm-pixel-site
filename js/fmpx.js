@@ -1036,7 +1036,7 @@
     var total = quizTotal();
     var topics = QZ.topicCount(D.quiz, D.order);
     if (!total) {
-      /* 題庫空的時候整個「測驗」分頁不會出現，這裡只是保險 */
+      /* 題庫空的時候整個「測驗」分頁不顯示，這裡只是保險 */
       return;
     }
     card.appendChild(el('div', 'fmpx-qline', null, timg('quiz_ui_count', 1, null)));
