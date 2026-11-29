@@ -355,6 +355,9 @@
 .fmpx-ptop {
   width: var(--fmpx-cw, 100%);
   min-height: 44px;
+  /* 片名兩行（例如 3-02）時頁首不被擠扁：不縮，播放區照頁首真正的高度算 */
+  -webkit-box-flex: 0;
+  flex: none;
   display: -webkit-box;
   display: flex;
   -webkit-box-align: center;

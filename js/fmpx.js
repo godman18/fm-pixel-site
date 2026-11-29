@@ -971,8 +971,8 @@
     var w = S.host.clientWidth - pad;
     var h = S.host.clientHeight - pad;
     var asking = !!(S.list && !S.done);
-    /* 先照寬度放到最大（最多比頁面大兩級）；橫式做題的左右兩欄卡片比較寬 */
-    var k = Math.max(1, Math.min(U + 2, Math.floor(w / (S.wide ? QW_WIDE : QW))));
+    /* 先照寬度放到最大（測驗最多比頁面大兩級、影片後面大一級）；橫式做題的左右兩欄卡片比較寬 */
+    var k = Math.max(1, Math.min(U + (bank ? 2 : 1), Math.floor(w / (S.wide ? QW_WIDE : QW))));
     /* 做題途中只縮不放：一題一行、一題兩行時卡片不會忽大忽小 */
     if (asking && S.kq) {
       k = Math.min(k, S.kq);
