@@ -285,6 +285,11 @@
       ui.panels.quiz.hidden = !qon;
       ui.qbank.hidden = !qon;
       root.classList.toggle('fmpx-qmode', qon);
+      if (!qon) {
+        root.classList.remove('fmpx-qfull');
+      } else if (bankQ.card) {
+        root.classList.toggle('fmpx-qfull', !!bankQ.wide);
+      }
       if (qon) {
         ui.count.innerHTML = '';
         if (TX.quiz_ui_count && quizTotal() > 0) {
@@ -524,7 +529,12 @@
     }
     fitQuiz(epQ);
     if (st.level === 'quiz') {
-      fitQuiz(bankQ);
+      if (bankQ.card && bankQ.list && !bankQ.done && bankQ.wide !== st.land) {
+        /* 轉向了：做題卡片在兩欄和直排之間換（renderQuiz 會自己算大小） */
+        renderQuiz(bankQ);
+      } else {
+        fitQuiz(bankQ);
+      }
     }
   }
 
@@ -891,6 +901,8 @@
   var QSTORE = 'fmpx-quiz-v1';
   /* 題目卡寬幾個像素單位（題目一行 13 個字＝156，加邊框和留白） */
   var QW = 176;
+  /* 橫式做題的左右兩欄卡片寬幾個單位（左欄題目 158＋間隔 6＋右欄選項 160＋留白） */
+  var QW_WIDE = 330;
   var epQ = null;
   var bankQ = null;
 
@@ -959,8 +971,8 @@
     var w = S.host.clientWidth - pad;
     var h = S.host.clientHeight - pad;
     var asking = !!(S.list && !S.done);
-    /* 先照寬度放到最大（測驗最多比頁面大兩級、影片後面大一級） */
-    var k = Math.max(1, Math.min(U + (bank ? 2 : 1), Math.floor(w / QW)));
+    /* 先照寬度放到最大（最多比頁面大兩級）；橫式做題的左右兩欄卡片比較寬 */
+    var k = Math.max(1, Math.min(U + 2, Math.floor(w / (S.wide ? QW_WIDE : QW))));
     /* 做題途中只縮不放：一題一行、一題兩行時卡片不會忽大忽小 */
     if (asking && S.kq) {
       k = Math.min(k, S.kq);
@@ -980,10 +992,15 @@
 
   function renderQuiz(S) {
     S.host.innerHTML = '';
-    var card = el('div', 'fmpx-quiz fmpx-px');
+    var bankAsking = !!(S.mode === 'bank' && S.list && !S.done);
+    /* 橫式（寬大於高）做測驗題：卡片改左右兩欄、蓋滿整個寬度，卡片變矮就能放更大 */
+    S.wide = bankAsking && st.land;
+    if (S.mode === 'bank') {
+      root.classList.toggle('fmpx-qfull', S.wide);
+    }
+    var card = el('div', 'fmpx-quiz fmpx-px' + (S.wide ? ' fmpx-quiz-wide' : ''));
     S.card = card;
     var head = el('div', 'fmpx-qhead');
-    var bankAsking = S.mode === 'bank' && S.list && !S.done;
     if (bankAsking) {
       /* 測驗做題時：頁首放「第幾題／共幾題」（標題在左欄，省一行高度，字可以放大一級） */
       head.appendChild(timg('quiz_ui_pos_' + (S.i + 1) + '_' + S.list.length, 1, null));
@@ -1057,16 +1074,27 @@
   function renderQuestion(S, card) {
     var it = S.list[S.i];
     var n = S.list.length;
+    /* 兩欄時：左欄＝第幾題、出自哪一集、題目；右欄＝選項、答對答錯和下一題、不做了回選單 */
+    var left = card;
+    var right = card;
+    if (S.wide) {
+      left = el('div', 'fmpx-qcol fmpx-qcol-l');
+      right = el('div', 'fmpx-qcol fmpx-qcol-r');
+      left.appendChild(card.firstChild);
+      card.appendChild(left);
+      card.appendChild(right);
+    }
     if (S.mode !== 'bank') {
-      card.appendChild(el('div', 'fmpx-qline', null, timg('quiz_ui_pos_' + (S.i + 1) + '_' + n, 1, null)));
+      left.appendChild(el('div', 'fmpx-qline', null, timg('quiz_ui_pos_' + (S.i + 1) + '_' + n, 1, null)));
     }
     if (S.mode === 'bank' && films[it.ep]) {
       var fe = films[it.ep];
-      card.appendChild(el('div', 'fmpx-qsrc', { 'aria-label': '出自 ' + it.ep + ' ' + fe.title },
+      left.appendChild(el('div', 'fmpx-qsrc', { 'aria-label': '出自 ' + it.ep + ' ' + fe.title },
         el('div', 'fmpx-qsrc-row', null, timg('quiz_ui_from', 1, ''), timg(fe.text.no, 1, '')),
         timg(fe.text.head, 1, '')));
     }
-    card.appendChild(el('div', 'fmpx-qq', null, timg(it.q.q, 1, null)));
+    left.appendChild(el('div', 'fmpx-qq', null, timg(it.q.q, 1, null)));
+    card = right;
     var opts = el('div', 'fmpx-qopts', { role: 'group', 'aria-label': '選項' });
     S.btns = [];
     it.choices.forEach(function (c, ci) {
@@ -1088,6 +1116,10 @@
     if (S.mode === 'bank') {
       card.appendChild(el('div', 'fmpx-qfoot', null, qBtn('fmpx-qsmall', 'quiz_ui_quit', quitBank)));
     }
+    /* 轉向後重畫同一題：已經作答的就照樣標出對錯 */
+    if (S.picked >= 0) {
+      showAnswer(S, false);
+    }
   }
 
   function answer(S, ci) {
@@ -1095,11 +1127,17 @@
       return;
     }
     S.picked = ci;
-    var it = S.list[S.i];
-    var ok = it.choices[ci].ok;
-    if (ok) {
+    if (S.list[S.i].choices[ci].ok) {
       S.score++;
     }
+    showAnswer(S, true);
+  }
+
+  /* 作答之後才在畫面上標對錯（作答前 DOM 上看不出哪個是對的） */
+  function showAnswer(S, focusNext) {
+    var ci = S.picked;
+    var it = S.list[S.i];
+    var ok = it.choices[ci].ok;
     it.choices.forEach(function (c, j) {
       var b = S.btns[j];
       b.setAttribute('aria-disabled', 'true');
@@ -1118,6 +1156,9 @@
     setImgKey(S.fbImg, ok ? 'quiz_ui_ok' : 'quiz_ui_ng');
     S.fbImg.alt = TX[ok ? 'quiz_ui_ok' : 'quiz_ui_ng'].alt;
     S.fb.style.visibility = 'visible';
+    if (!focusNext) {
+      return;
+    }
     fitQuiz(S);
     try {
       S.fbNext.focus({ preventScroll: true });

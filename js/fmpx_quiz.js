@@ -1,8 +1,9 @@
 /* FM 像素動畫：選擇題的出題、抽題（純邏輯，不碰畫面）。
-   瀏覽器裡是 window.FMPX_QUIZ；Node 測試用 require 讀（tools/test_quiz_logic.mjs）。
+   瀏覽器裡是 window.FMPX_QUIZ；也可以在 Node 用 require 讀來測。
    寫法和 fmpx.js 一樣用舊式 JavaScript，舊 iPad 也跑得動。
-   題庫資料（films.json 的 quiz）：episodes[集號] = [{id, q, a, w: [錯 1, 錯 2, 錯 3], topic?, after?}]，
-   q／a／w 都是字圖的名字；topic＝主題標籤（只給抽題用）；after: false＝不放影片後面、只進總題庫。 */
+   題庫資料（films 資料的 quiz）：episodes[集號] = [{id, q, o: [四個選項字圖], a, w: [錯 1, 錯 2, 錯 3], topic?, after?}]，
+   q 是題目字圖；o 的四個字圖名字是隨機編號，看不出對錯；a＝正解在 o 的第幾個、w＝錯的在 o 的第幾個；
+   topic＝主題標籤（只給抽題用）；after: false＝不放影片後面、只進總題庫。 */
 (function (G) {
   'use strict';
 
@@ -28,12 +29,22 @@
   /* 一題的選項：n＝2（正確＋第 1 個錯的）或 4（正確＋3 個錯的），位置隨機。
      回傳 [{key: 字圖名字, ok: 是不是正確答案}] */
   function choices(q, n, rng) {
-    var list = [{ key: q.a, ok: true }];
+    /* 新格式：o＋位置；舊格式（a、w 直接是字圖名字）也照樣能用 */
+    var useO = !!(q.o && typeof q.a === 'number');
+    var list = [{ key: useO ? q.o[q.a] : q.a, ok: true }];
     var w = q.w || [];
     for (var i = 0; i < n - 1 && i < w.length; i++) {
-      list.push({ key: w[i], ok: false });
+      list.push({ key: useO ? q.o[w[i]] : w[i], ok: false });
     }
     return shuffle(list, rng);
+  }
+
+  /* 一題四個選項的字圖名字（照 o 的順序；舊格式就是正解＋錯的） */
+  function optionKeys(q) {
+    if (q.o) {
+      return q.o.slice();
+    }
+    return [q.a].concat(q.w || []);
   }
 
   function epQuestions(quiz, ep) {
@@ -157,6 +168,7 @@
   var Q = {
     shuffle: shuffle,
     choices: choices,
+    optionKeys: optionKeys,
     epQuestions: epQuestions,
     hasQuiz: hasQuiz,
     quizEps: quizEps,

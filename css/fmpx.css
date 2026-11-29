@@ -1,5 +1,5 @@
 /* FM 像素動畫主頁面。所有 class 都用 fmpx- 開頭，之後併進別的網站不會打架。
-   顏色只用影片裡取樣到的幾個顏色；黃色只給「現在正在選／正在講」的那一個東西。
+   顏色只用影片裡取樣到的幾個顏色；黃色只留給現在選中的那一項。
    --fmpx-u（像素單位：1 個像素畫成幾個 CSS 像素）由 js/fmpx.js 依螢幕大小設成 2、3 或 4。 */
 
 .fmpx-root {
@@ -906,6 +906,43 @@
   width: auto;
   top: var(--fmpx-headh, 0px);
   border-left: 0;
+}
+/* 橫式做測驗題：那一大塊蓋滿整個寬度（左欄說明先蓋住；回選單、做完就恢復） */
+.fmpx-land.fmpx-qfull .fmpx-qbank {
+  left: 0;
+  width: auto;
+  border-left: 0;
+}
+/* 橫式做題的卡片：左右兩欄 */
+.fmpx-quiz.fmpx-quiz-wide {
+  -webkit-box-orient: horizontal;
+  flex-direction: row;
+  -webkit-box-align: start;
+  align-items: flex-start;
+  width: calc(330 * var(--fmpx-p));
+  padding: calc(3 * var(--fmpx-p));
+}
+.fmpx-qcol {
+  -webkit-box-flex: 0;
+  flex: none;
+  display: -webkit-box;
+  display: flex;
+  -webkit-box-orient: vertical;
+  flex-direction: column;
+}
+.fmpx-qcol-l {
+  width: calc(158 * var(--fmpx-p));
+  margin-right: calc(6 * var(--fmpx-p));
+}
+.fmpx-qcol-r {
+  width: calc(160 * var(--fmpx-p));
+}
+.fmpx-root .fmpx-quiz-wide .fmpx-qopt {
+  padding-left: calc(4 * var(--fmpx-p));
+  padding-right: calc(4 * var(--fmpx-p));
+}
+.fmpx-root .fmpx-quiz-wide .fmpx-qopts .fmpx-qopt:first-child {
+  margin-top: 0;
 }
 
 /* 尊重「減少動態效果」 */
