@@ -63,6 +63,12 @@
       var p = parsePack(buf);
       f.srcdoc = docFor(p.map, p.entry);
       return f;
+    }).catch(function (err) {
+      /* load failed: take the empty frame away so the next try does not leave a second one */
+      if (f.parentNode) {
+        f.parentNode.removeChild(f);
+      }
+      throw err;
     });
   }
 

@@ -181,27 +181,6 @@
     D.levels.forEach(function (lv) {
       var p = el('div', 'fmpx-level', { role: 'tabpanel', id: 'fmpx-level-' + lv.id, 'aria-labelledby': 'fmpx-tab-' + lv.id });
       p.hidden = true;
-      /* 最上面一區「可以看的」：這一階做好的片照編號排；下面各季照舊當全地圖 */
-      var epById = {};
-      lv.seasons.forEach(function (s) {
-        s.episodes.forEach(function (e) {
-          epById[e.id] = e;
-        });
-      });
-      var ready = lv.ready || [];
-      var rsec = el('section', 'fmpx-season fmpx-ready', { 'aria-label': '可以看的，' + ready.length + ' 支' });
-      rsec.appendChild(el('h2', '', null, timg('ui_ready'), lv.text.ready ? timg(lv.text.ready) : null));
-      if (ready.length) {
-        var rgrid = el('div', 'fmpx-grid');
-        ready.forEach(function (id) {
-          levelOf[id] = lv.id;
-          rgrid.appendChild(buildCard(epById[id], true));
-        });
-        rsec.appendChild(rgrid);
-      } else {
-        rsec.appendChild(el('div', 'fmpx-ready-none', null, timg('ui_ready_none')));
-      }
-      p.appendChild(rsec);
       if (!lv.seasons.length) {
         p.appendChild(el('div', 'fmpx-notyet-box fmpx-px', null, timg('ui_level_notyet')));
       }
@@ -335,6 +314,7 @@
       ui.panels.games.hidden = !gon;
       ui.gbank.hidden = !gon;
       root.classList.toggle('fmpx-qmode', gon || id === 'quiz');
+      root.classList.toggle('fmpx-gmode', gon);
       if (gon) {
         ui.count.innerHTML = '';
         ui.select.scrollTop = 0;
@@ -353,6 +333,7 @@
       return;
     }
     ui.gMounted = true;
+    clearGFail();
     var g = D.games;
     var opts = g.enc ? {
       load: function () {
@@ -363,7 +344,23 @@
     } : { src: g.src };
     window.FMPX_GAMES.mount(ui.gbank, opts).catch(function () {
       ui.gMounted = false;
+      showGFail();
     });
+  }
+
+  /* 遊戲包載入失敗：不留空框，顯示現有的「載入失敗，請再點一次」字圖；再點遊戲分頁會重試 */
+  function clearGFail() {
+    var old = ui.gbank.querySelector('.fmpx-gfail');
+    if (old) {
+      ui.gbank.removeChild(old);
+    }
+  }
+
+  function showGFail() {
+    clearGFail();
+    if (TX.gate_loadfail) {
+      ui.gbank.appendChild(el('div', 'fmpx-gfail', null, timg('gate_loadfail', 2)));
+    }
   }
 
   /* ---------------- 播放器 ---------------- */
@@ -623,7 +620,7 @@
     st.cur = id;
     st.ver = v.key;
     /* 正在「測驗」分頁時不把分頁換走（橫式時右邊播片、左邊照樣做題） */
-    if (st.level !== 'quiz' && levelOf[id] !== st.level) {
+    if (st.level !== 'quiz' && st.level !== 'games' && levelOf[id] !== st.level) {
       setLevel(levelOf[id]);
     }
     ui.qdo.hidden = !epHasQuiz(id);
@@ -656,7 +653,7 @@
     renderNav();
     renderProgress();
     writeHash();
-    if (!st.land) {
+    if (!st.land && st.level !== 'games') {
       st.open = true;
       root.classList.add('fmpx-open');
     }
@@ -1328,6 +1325,10 @@
   }
 
   function readHash() {
+    if (st.level === 'games') {
+      /* 在遊戲分頁：網址 # 改了也不換片、不把人帶離遊戲 */
+      return false;
+    }
     var h = (location.hash || '').replace(/^#/, '');
     var m = /^(\d+-\d+)(?:-([a-z]+))?$/.exec(h);
     if (!m || !films[m[1]]) {
@@ -1352,8 +1353,8 @@
       root.classList.add('fmpx-kbd');
       return;
     }
-    if (st.level === 'quiz') {
-      /* 測驗那一塊蓋住播放區：空白鍵、左右鍵不動後面的影片 */
+    if (st.level === 'quiz' || st.level === 'games') {
+      /* 測驗、遊戲那一塊蓋住播放區：空白鍵、左右鍵不動後面的影片，也不換片跳走 */
       return;
     }
     if (epQ) {
@@ -1633,6 +1634,49 @@
     c.classList.add('fmpx-shake');
   }
 
+  /* 失敗分三種：net＝抓不到檔；bad＝解不開（密碼不對或鹽對不上）；其他＝別的錯 */
+  function tagged(kind) {
+    var e = new Error(kind);
+    e.gateKind = kind;
+    return e;
+  }
+
+  /* gate.json 帶時間戳，避免拿到舊的 */
+  function fetchGate() {
+    return fetch('gate.json?t=' + Date.now(), { cache: 'no-cache' }).then(function (r) {
+      if (!r.ok) {
+        throw tagged('net');
+      }
+      return r.json();
+    });
+  }
+
+  /* 用密碼試開加密包：成功回傳 {key, pack}；失敗丟出帶種類的錯 */
+  function tryOpenPack(pw) {
+    return deriveKey(pw).then(function (k) {
+      return getBuf('data/pack.enc?v=' + encodeURIComponent(GATE.salt.slice(0, 8))).then(function (buf) {
+        return decryptBuf(k, buf).then(function (plain) {
+          return { key: k, pack: JSON.parse(fromUtf8(plain)) };
+        }, function () {
+          throw tagged('bad');
+        });
+      }, function () {
+        throw tagged('net');
+      });
+    });
+  }
+
+  /* 開站的步驟出錯：回到只有一行字的畫面，請他重新整理 */
+  function gateOpenFail() {
+    gateBusy = false;
+    D = null;
+    PACK = null;
+    KEY = null;
+    TX = (window.FMPX_GATE && window.FMPX_GATE.text) || {};
+    document.removeEventListener('keydown', onGateKey);
+    showGate('gate_reload');
+  }
+
   function gateTry(auto) {
     if (gateBusy || !gateDigits) {
       return;
@@ -1641,24 +1685,43 @@
     gateBusy = true;
     gateMsg('gate_busy');
     var pw = gateDigits;
-    var key = null;
     /* 先讓「解開中」畫出來，再開始算（要算一點時間） */
     setTimeout(function () {
-      deriveKey(pw).then(function (k) {
-        key = k;
-        return openPack(k);
-      }).then(function (pack) {
-        return storeKey(key).then(function () {
-          gateBusy = false;
-          unlocked(key, pack);
+      tryOpenPack(pw).catch(function (err) {
+        if (!err || err.gateKind !== 'bad') {
+          throw err;
+        }
+        /* 解不開：可能是新的加密包配到舊的 gate.json。重抓一次再試一次（只一次） */
+        return fetchGate().then(function (g) {
+          if (g && g.salt === GATE.salt) {
+            throw tagged('bad');
+          }
+          GATE = g;
+          return tryOpenPack(pw);
+        }, function () {
+          throw tagged('net');
         });
-      }).catch(function () {
-        if (auto) {
-          /* 自動試的：顯示「密碼不對」但不清空，他可以再加位數或按清除 */
+      }).then(function (r) {
+        return storeKey(r.key).then(function () {
           gateBusy = false;
-          gateMsg('gate_wrong');
+          unlocked(r.key, r.pack);
+        }).catch(function () {
+          gateOpenFail();
+        });
+      }, function (err) {
+        var kind = err && err.gateKind;
+        if (kind === 'bad') {
+          if (auto) {
+            /* 自動試的：顯示「密碼不對」但不清空，他可以再加位數或按清除 */
+            gateBusy = false;
+            gateMsg('gate_wrong');
+          } else {
+            gateWrong();
+          }
         } else {
-          gateWrong();
+          /* 抓不到檔或別的錯：不清空，他可以再按「進入」 */
+          gateBusy = false;
+          gateMsg(kind === 'net' ? 'gate_netfail' : 'gate_reload');
         }
       });
     }, 30);
@@ -1772,9 +1835,7 @@
       showGate('gate_https');
       return;
     }
-    fetch('gate.json', { cache: 'no-cache' }).then(function (r) {
-      return r.json();
-    }).then(function (g) {
+    fetchGate().then(function (g) {
       GATE = g;
       var saved = null;
       try {
@@ -1801,7 +1862,7 @@
         return;
       }
       if (!GATE) {
-        showGate('gate_https');
+        showGate('gate_netfail');
         return;
       }
       showGate();

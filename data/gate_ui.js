@@ -120,11 +120,25 @@ window.FMPX_GATE = {
    "alt": "鎖上",
    "lines": 1
   },
+  "gate_netfail": {
+   "src": "text/gate_netfail.png",
+   "w": 80,
+   "h": 34,
+   "alt": "網路抓不到，請再試一次",
+   "lines": 2
+  },
   "gate_prompt": {
    "src": "text/gate_prompt.png",
    "w": 81,
    "h": 20,
    "alt": "請輸入密碼",
+   "lines": 1
+  },
+  "gate_reload": {
+   "src": "text/gate_reload.png",
+   "w": 100,
+   "h": 18,
+   "alt": "請重新整理再試",
    "lines": 1
   },
   "gate_wrong": {

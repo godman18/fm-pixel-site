@@ -271,7 +271,7 @@
   margin-top: var(--fmpx-a);
 }
 
-/* 現在選的那一格：黃框一放一縮 */
+/* 現在選的那張卡：黃框一放一縮 */
 .fmpx-card.fmpx-cur::after {
   content: "";
   position: absolute;
@@ -293,19 +293,6 @@
 @keyframes fmpx-pulse {
   0% { top: calc(-3 * var(--fmpx-p)); left: calc(-3 * var(--fmpx-p)); right: calc(-3 * var(--fmpx-p)); bottom: calc(-3 * var(--fmpx-p)); }
   50% { top: calc(-5 * var(--fmpx-p)); left: calc(-5 * var(--fmpx-p)); right: calc(-5 * var(--fmpx-p)); bottom: calc(-5 * var(--fmpx-p)); }
-}
-
-/* 最上面一區「可以看的」：和下面各季用一條粗線隔開 */
-.fmpx-ready {
-  padding-bottom: calc(6 * var(--fmpx-p));
-  border-bottom: var(--fmpx-b) solid var(--fmpx-line);
-}
-.fmpx-ready h2 {
-  -webkit-box-align: center;
-  align-items: center;
-}
-.fmpx-ready-none {
-  padding: calc(6 * var(--fmpx-p)) calc(5 * var(--fmpx-p));
 }
 
 .fmpx-notyet-box {
@@ -355,7 +342,7 @@
 .fmpx-ptop {
   width: var(--fmpx-cw, 100%);
   min-height: 44px;
-  /* 片名兩行（例如 3-02）時頁首不被擠扁：不縮，播放區照頁首真正的高度算 */
+  /* 片名兩行（例如 3-02）時頁首不會變形：不縮，播放區照頁首真正的高度算 */
   -webkit-box-flex: 0;
   flex: none;
   display: -webkit-box;
@@ -859,7 +846,7 @@
   overflow-x: hidden;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  /* 完全不透明：停住的那一格（字幕）不可以透出來洩題 */
+  /* 完全不透明：停住的畫面（字幕）不可以透出來洩題 */
   background-color: var(--fmpx-bg);
   background-image: url("../ui/bg_tile.png");
   background-size: calc(8 * var(--fmpx-p)) calc(8 * var(--fmpx-p));
@@ -970,4 +957,20 @@
   min-height: 100%;
   border: 0;
   background: #14121E;
+}
+
+/* 遊戲分頁橫式：頁首（分頁列）拉滿整個寬度，遊戲區蓋滿頁首下面，不留一整欄空白 */
+.fmpx-land.fmpx-gmode .fmpx-select {
+  right: 0;
+}
+.fmpx-land.fmpx-gmode .fmpx-gbank {
+  left: 0;
+  width: auto;
+  top: var(--fmpx-headh, 0px);
+  border-left: 0;
+}
+/* 遊戲包載入失敗：只放一張提示字圖，置中 */
+.fmpx-root .fmpx-gfail {
+  margin: auto;
+  text-align: center;
 }
