@@ -159,6 +159,18 @@
       tabs.appendChild(qt);
       ui.tabs.quiz = qt;
     }
+    /* games tab: only when the data has a games entry */
+    if (gamesOn()) {
+      var gt = el('button', 'fmpx-btn fmpx-px fmpx-tab fmpx-tab-games', {
+        type: 'button', role: 'tab', id: 'fmpx-tab-games',
+        'aria-controls': 'fmpx-level-games', 'aria-selected': 'false'
+      }, timg('tab_games'));
+      gt.addEventListener('click', function () {
+        setLevel('games');
+      });
+      tabs.appendChild(gt);
+      ui.tabs.games = gt;
+    }
     row.appendChild(tabs);
     ui.count = el('div', 'fmpx-count', { 'aria-live': 'polite' });
     row.appendChild(ui.count);
@@ -219,6 +231,14 @@
       ui.qbank.hidden = true;
       bankQ = newQuiz('bank', ui.qbank);
     }
+    if (gamesOn()) {
+      var gp = el('div', 'fmpx-level fmpx-gpanel', { role: 'tabpanel', id: 'fmpx-level-games', 'aria-labelledby': 'fmpx-tab-games' });
+      gp.hidden = true;
+      levels.appendChild(gp);
+      ui.panels.games = gp;
+      ui.gbank = el('div', 'fmpx-qbank fmpx-gbank', { role: 'region', 'aria-label': 'games' });
+      ui.gbank.hidden = true;
+    }
     sel.appendChild(levels);
     ui.select = sel;
     return sel;
@@ -264,7 +284,10 @@
     if (id === 'quiz' && !ui.tabs.quiz) {
       return;
     }
-    if (id !== 'quiz') {
+    if (id === 'games' && !ui.tabs.games) {
+      return;
+    }
+    if (id !== 'quiz' && id !== 'games') {
       st.lastLevel = id;
     }
     st.level = id;
@@ -306,6 +329,41 @@
         layout();
       }
     }
+    if (ui.tabs.games) {
+      var gon = id === 'games';
+      ui.tabs.games.setAttribute('aria-selected', gon ? 'true' : 'false');
+      ui.panels.games.hidden = !gon;
+      ui.gbank.hidden = !gon;
+      root.classList.toggle('fmpx-qmode', gon || id === 'quiz');
+      if (gon) {
+        ui.count.innerHTML = '';
+        ui.select.scrollTop = 0;
+        if (video && !video.paused) {
+          video.pause();
+        }
+        mountGames();
+        layout();
+      }
+    }
+  }
+
+  /* the games iframe is created the first time the tab is opened */
+  function mountGames() {
+    if (ui.gMounted || !window.FMPX_GAMES) {
+      return;
+    }
+    ui.gMounted = true;
+    var g = D.games;
+    var opts = g.enc ? {
+      load: function () {
+        return getBuf(g.enc + '?v=' + encodeURIComponent(GATE.salt.slice(0, 8))).then(function (buf) {
+          return decryptBuf(KEY, buf);
+        });
+      }
+    } : { src: g.src };
+    window.FMPX_GAMES.mount(ui.gbank, opts).catch(function () {
+      ui.gMounted = false;
+    });
   }
 
   /* ---------------- 播放器 ---------------- */
@@ -516,7 +574,7 @@
     root.style.setProperty('--fmpx-sh', sh + 'px');
     /* 測驗那一大塊：橫式時從右邊蓋住播放區、比播放區寬（左欄留 4 成給說明和分頁）；
        直式時蓋在頁首下面、整個寬度 */
-    if (ui.qbank) {
+    if (ui.qbank || ui.gbank) {
       root.style.setProperty('--fmpx-qw', Math.max(pw || 0, Math.round(vw * 0.6)) + 'px');
       root.style.setProperty('--fmpx-headh', (ui.select.firstChild.offsetHeight || 0) + 'px');
     }
@@ -905,6 +963,10 @@
   var QW_WIDE = 330;
   var epQ = null;
   var bankQ = null;
+
+  function gamesOn() {
+    return !!(D && D.games && (D.games.src || D.games.enc));
+  }
 
   function quizOn() {
     /* 題庫是空的（做好的片沒有任何一題）就整個關掉：沒有「測驗」分頁、沒有「做題目」、播完不出題 */
@@ -1771,6 +1833,9 @@
     root.appendChild(buildPlayer());
     if (ui.qbank) {
       root.appendChild(ui.qbank);
+    }
+    if (ui.gbank) {
+      root.appendChild(ui.gbank);
     }
     setLevel(D.levels[0].id);
     renderNav();
