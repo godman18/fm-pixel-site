@@ -1192,7 +1192,7 @@
     showAnswer(S, true);
   }
 
-  /* 作答之後才在畫面上標對錯（作答前 DOM 上看不出哪個是對的） */
+  /* 作答之後才在畫面上標對錯（作答前畫面上不先標示） */
   function showAnswer(S, focusNext) {
     var ci = S.picked;
     var it = S.list[S.i];
@@ -1835,6 +1835,36 @@
       showGate('gate_https');
       return;
     }
+    gateStart();
+  }
+
+  var gateRetryOn = false;
+  var gateRetryBusy = false;
+
+  /* 開頁抓不到 gate.json：點畫面、按 Enter 或空白鍵，再抓一次（不自動重試） */
+  function armGateRetry() {
+    if (gateRetryOn) {
+      return;
+    }
+    gateRetryOn = true;
+    function again(ev) {
+      if (GATE || gateRetryBusy) {
+        return;
+      }
+      if (ev.type === 'keydown') {
+        if (ev.key !== 'Enter' && ev.key !== ' ' && ev.key !== 'Spacebar') {
+          return;
+        }
+        ev.preventDefault();
+      }
+      gateRetryBusy = true;
+      gateStart();
+    }
+    root.addEventListener('click', again);
+    document.addEventListener('keydown', again);
+  }
+
+  function gateStart() {
     fetchGate().then(function (g) {
       GATE = g;
       var saved = null;
@@ -1861,8 +1891,10 @@
       if (D) {
         return;
       }
+      gateRetryBusy = false;
       if (!GATE) {
         showGate('gate_netfail');
+        armGateRetry();
         return;
       }
       showGate();
