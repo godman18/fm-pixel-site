@@ -26,10 +26,10 @@ FM 像素動畫 公開上鎖版 建置檢查
 [明碼] .nojekyll  0
 [明碼] css/fmpx.css  25108
 [加密] data/games.enc  12826636
-[明碼] data/gate_ui.js  2684
-[加密] data/pack.enc  5215235
+[明碼] data/gate_ui.js  2692
+[加密] data/pack.enc  5215243
 [明碼] gate.json  157
-[明碼] index.html  738
+[明碼] index.html  745
 [明碼] js/fmpx_games.js  3559
 [明碼] js/fmpx_quiz.js  6083
 [明碼] js/fmpx.js  62923
@@ -55,7 +55,7 @@ FM 像素動畫 公開上鎖版 建置檢查
 [明碼] text/gate_prompt.png  1366
 [明碼] text/gate_reload.png  1372
 [明碼] text/gate_wrong.png  1150
-[明碼] text/page_title.png  1412
+[明碼] text/page_title.png  3089
 [明碼] ui/bg_tile.png  84
 [明碼] ui/icon_left_hot.png  95
 [明碼] ui/icon_left.png  95

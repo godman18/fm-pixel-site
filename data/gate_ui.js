@@ -150,10 +150,10 @@ window.FMPX_GATE = {
   },
   "page_title": {
    "src": "text/page_title.png",
-   "w": 95,
-   "h": 20,
-   "alt": "FM 像素動畫",
-   "lines": 1
+   "w": 114,
+   "h": 38,
+   "alt": "易次元 像素動畫",
+   "lines": 2
   }
  }
 };
