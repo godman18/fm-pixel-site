@@ -431,7 +431,7 @@
   animation: fmpx-blink 1.2s steps(1, end) infinite;
 }
 /* 閃爍用透明度，不用 visibility：動畫裡寫 visibility: visible 會蓋過父層的 hidden，
-   直式選關時藏起來的播放器裡那個箭頭就會跑出來 */
+   直式選關時藏起來的播放器裡那個箭頭就藏不住了 */
 @-webkit-keyframes fmpx-blink {
   0% { opacity: 1; }
   50% { opacity: 0; }
