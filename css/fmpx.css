@@ -974,3 +974,28 @@
   margin: auto;
   text-align: center;
 }
+
+/* ---- 全版面試作 ---- */
+.fmpx-full .fmpx-player {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  width: 100%; height: var(--fmpx-vh, 100vh); z-index: 30;
+  padding: calc(2 * var(--fmpx-p)); border-left: 0; visibility: visible;
+  background-image: url("../ui/bg_tile.png");
+  background-size: calc(8 * var(--fmpx-p)) calc(8 * var(--fmpx-p));
+}
+.fmpx-full .fmpx-ptop {
+  position: absolute; z-index: 6; margin: 0; min-height: 0; width: auto;
+  top: calc(6 * var(--fmpx-p));
+  left: calc(50% - var(--fmpx-cw) / 2 + 6 * var(--fmpx-p));
+}
+.fmpx-full .fmpx-headtitle { display: none; }
+.fmpx-full .fmpx-ptop .fmpx-back { display: -webkit-inline-box; display: inline-flex; margin-right: 0; }
+.fmpx-full .fmpx-ctrl {
+  margin-top: calc(4 * var(--fmpx-p));
+}
+.fmpx-full .fmpx-side { display: none; }
+
+.fmpx-land.fmpx-full .fmpx-player { flex-direction: row; -webkit-box-orient: horizontal; }
+.fmpx-land.fmpx-full .fmpx-stage { width: auto; flex: none; }
+.fmpx-land.fmpx-full .fmpx-ctrl { margin-top: 0; margin-left: calc(8 * var(--fmpx-p)); flex: none; }
+.fmpx-land.fmpx-full .fmpx-ptop { left: calc(6 * var(--fmpx-p)); }

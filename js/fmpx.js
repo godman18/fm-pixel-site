@@ -25,6 +25,17 @@
     dragging: false,
     land: true
   };
+  /* 全版面試作 */
+  var FULLMODE = 'a'; /* 全版面：a＝按播放自動佔滿；b＝多一顆「全版面」按鈕、記住選擇 */
+  var FULLKEY = 'fmpx-fullpage';
+  st.dismissed = true; /* 按了播放才進全版面 */
+  function prefFull() {
+    try { return localStorage.getItem(FULLKEY) === '1'; } catch (e) { return false; }
+  }
+  function fullActive() {
+    if (!st.cur || st.dismissed || st.level === 'quiz' || st.level === 'games') { return false; }
+    return FULLMODE === 'a' || (FULLMODE === 'b' && prefFull());
+  }
 
   /* ---------------- 小工具 ---------------- */
   function el(tag, cls, attrs) {
@@ -512,6 +523,9 @@
     var vh = window.innerHeight;
     var wasLand = st.land;
     st.land = vw > vh;
+    var fullOn = fullActive();
+    root.classList.toggle('fmpx-full', fullOn);
+    if (ui.fullBtn) { ui.fullBtn.firstChild.textContent = fullOn ? '縮小' : '全版面'; }
     var newU = pickU(vw, vh);
     root.style.setProperty('--fmpx-vh', vh + 'px');
     if (newU !== U) {
@@ -566,6 +580,23 @@
       root.classList.toggle('fmpx-gutter', hasG);
       root.classList.toggle('fmpx-gutter-wide', gutter >= 100);
       root.style.setProperty('--fmpx-gw', Math.max(0, gutter) + 'px');
+    }
+    if (fullOn) {
+      if (st.land) {
+        /* 橫放：影片貼滿高度，控制列放右邊 */
+        sh = vh - frame * 2 - 8 * U;
+        sw = Math.floor(sh * 9 / 16);
+        root.style.setProperty('--fmpx-cw', ctrlMin + 'px');
+      } else {
+        /* 直放：控制列放影片下面、不蓋字幕；先留現在高度，算完寬度再量一次 */
+        for (var fp = 0; fp < 2; fp++) {
+          sh = Math.min(vh - ui.ctrl.offsetHeight - 10 * U - frame * 2, Math.floor((vw - frame * 2) * 16 / 9));
+          sw = Math.floor(sh * 9 / 16);
+          root.style.setProperty('--fmpx-cw', (sw + frame * 2) + 'px');
+        }
+      }
+      root.classList.remove('fmpx-gutter');
+      root.classList.remove('fmpx-gutter-wide');
     }
     root.style.setProperty('--fmpx-sw', sw + 'px');
     root.style.setProperty('--fmpx-sh', sh + 'px');
@@ -653,6 +684,7 @@
     renderNav();
     renderProgress();
     writeHash();
+    if (opts.play) { st.dismissed = false; }
     if (!st.land && st.level !== 'games') {
       st.open = true;
       root.classList.add('fmpx-open');
@@ -707,7 +739,9 @@
   function closeOverlay() {
     video.pause();
     st.open = false;
+    st.dismissed = true;
     root.classList.remove('fmpx-open');
+    layout();
     if (st.cur && cardOf[st.cur]) {
       try {
         cardOf[st.cur].focus({ preventScroll: true });
