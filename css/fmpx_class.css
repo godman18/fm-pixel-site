@@ -1,0 +1,311 @@
+/* Class mode (js/fmpx_class.js): picking, the wall of buttons, the block under the controls, small windows.
+   Everything else (colors, buttons, cards, player) comes from fmpx.css. */
+
+/* the wall covers the site; the site stays where it is, only not visible */
+.fmpx-root.fmpx-m-on .fmpx-select,
+.fmpx-root.fmpx-m-on .fmpx-player,
+.fmpx-root.fmpx-m-on .fmpx-qbank {
+  visibility: hidden;
+}
+
+/* ---------------- picking: one button under every card ---------------- */
+.fmpx-land.fmpx-m-pick:not(.fmpx-full) .fmpx-player {
+  visibility: hidden;
+}
+.fmpx-root.fmpx-m-pick .fmpx-select {
+  right: 0;
+}
+.fmpx-m-pick .fmpx-m-noplay,
+.fmpx-m-pick .fmpx-tab-quiz,
+.fmpx-m-pick .fmpx-tab-games,
+.fmpx-m-pick .fmpx-tab-class,
+.fmpx-m-pick .fmpx-lockbtn {
+  display: none;
+}
+.fmpx-m-pick .fmpx-levels {
+  padding-bottom: 130px;
+}
+.fmpx-m-cell .fmpx-btn {
+  width: 100%;
+  margin-top: calc(2 * var(--fmpx-p));
+}
+.fmpx-m-in {
+  --fmpx-bc: var(--fmpx-green);
+}
+.fmpx-m-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(4 * var(--fmpx-p)) calc(8 * var(--fmpx-p));
+  padding-bottom: calc(4 * var(--fmpx-p) + env(safe-area-inset-bottom, 0px));
+  background: var(--fmpx-deep);
+  border-top: var(--fmpx-b) solid var(--fmpx-line);
+}
+.fmpx-m-bar .fmpx-t + .fmpx-t {
+  margin-top: 4px;
+}
+
+/* ---------------- the wall ---------------- */
+.fmpx-m-wall {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+/* margins instead of gap: older iPads do not know gap in a flex row */
+.fmpx-m-head,
+.fmpx-m-foot {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: calc(2 * var(--fmpx-p)) calc(4 * var(--fmpx-p));
+}
+.fmpx-m-head {
+  background: var(--fmpx-bg);
+  border-bottom: var(--fmpx-b) solid var(--fmpx-line);
+}
+.fmpx-m-foot {
+  min-height: 40px;
+  background: var(--fmpx-deep);
+  border-top: var(--fmpx-b) solid var(--fmpx-line);
+}
+.fmpx-m-head > *,
+.fmpx-m-foot > * {
+  margin: calc(1.5 * var(--fmpx-p)) calc(2 * var(--fmpx-p));
+}
+.fmpx-m-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.fmpx-m-name > * {
+  margin: 2px 14px 2px 0;
+}
+.fmpx-land .fmpx-m-name {
+  flex-basis: 200px;
+}
+.fmpx-port .fmpx-m-name {
+  flex-basis: 100%;
+  order: 5;
+}
+.fmpx-m-name input {
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 460px;
+  height: 48px;
+  padding: 0 12px;
+  font: bold 22px "PingFang TC", "Microsoft JhengHei", sans-serif;
+  color: var(--fmpx-text);
+  background: var(--fmpx-deep);
+  border: var(--fmpx-b) solid var(--fmpx-gray);
+  border-radius: 0;
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.fmpx-m-name input:focus {
+  border-color: var(--fmpx-yellow);
+}
+.fmpx-m-reset {
+  margin-left: auto;
+}
+.fmpx-m-body {
+  flex: 1 1 0;
+  min-height: 0;
+  position: relative;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* the look is .fmpx-card in fmpx.css; js puts every card in its place, so that it can be dragged */
+.fmpx-m-tile {
+  position: absolute;
+}
+.fmpx-m-tile:active {
+  --fmpx-fill: var(--fmpx-line);
+}
+/* first line of a card: which one it is, and "played" */
+.fmpx-m-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.fmpx-m-line .fmpx-t + .fmpx-t {
+  margin-top: 0;
+}
+.fmpx-m-line + .fmpx-t {
+  margin-top: var(--fmpx-b);
+}
+/* played */
+.fmpx-m-done {
+  --fmpx-bc: var(--fmpx-line);
+}
+.fmpx-m-done .fmpx-thumb {
+  opacity: 0.28;
+}
+.fmpx-m-done .fmpx-m-num,
+.fmpx-m-done .fmpx-m-title {
+  opacity: 0.45;
+}
+/* the yellow frame */
+.fmpx-m-cur {
+  z-index: 2;
+}
+.fmpx-m-cur::after {
+  content: "";
+  position: absolute;
+  top: calc(-3 * var(--fmpx-p));
+  left: calc(-3 * var(--fmpx-p));
+  right: calc(-3 * var(--fmpx-p));
+  bottom: calc(-3 * var(--fmpx-p));
+  border: var(--fmpx-b) solid var(--fmpx-yellow);
+  -webkit-clip-path: var(--fmpx-stair);
+  clip-path: var(--fmpx-stair);
+  pointer-events: none;
+  -webkit-animation: fmpx-pulse 1s steps(1, end) infinite;
+  animation: fmpx-pulse 1s steps(1, end) infinite;
+}
+
+/* arranging: the same wall, every tile also has "take out" and "drag" */
+.fmpx-m-edit .fmpx-m-tile {
+  cursor: grab;
+  transition: left 0.12s, top 0.12s;
+}
+.fmpx-m-edit .fmpx-m-tile.fmpx-m-drag {
+  transition: none;
+  z-index: 6;
+  cursor: grabbing;
+  --fmpx-bc: var(--fmpx-yellow);
+}
+/* two buttons side by side, just above the line with the length (22 high) */
+.fmpx-m-tools {
+  position: absolute;
+  left: calc(4 * var(--fmpx-p));
+  right: calc(4 * var(--fmpx-p));
+  bottom: calc(25 * var(--fmpx-p));
+  display: flex;
+  justify-content: space-between;
+}
+.fmpx-m-tools .fmpx-btn {
+  width: calc(24 * var(--fmpx-p));
+  height: calc(24 * var(--fmpx-p));
+  padding: 0;
+}
+.fmpx-m-tools .fmpx-m-grip {
+  touch-action: none;
+  cursor: grab;
+}
+.fmpx-m-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  --fmpx-bc: var(--fmpx-gray);
+  --fmpx-fill: var(--fmpx-panel);
+}
+.fmpx-m-edit .fmpx-m-add {
+  cursor: pointer;
+}
+
+/* ---------------- under the controls while a film of the menu plays ---------------- */
+.fmpx-m-side {
+  margin-top: calc(6 * var(--fmpx-p));
+}
+.fmpx-m-now {
+  display: flex;
+  align-items: center;
+  margin-bottom: calc(4 * var(--fmpx-p));
+}
+.fmpx-m-now .fmpx-t + .fmpx-t {
+  margin-left: calc(7 * var(--fmpx-p));
+}
+.fmpx-port .fmpx-m-side {
+  width: calc(100vw - 8 * var(--fmpx-p));
+  margin-top: calc(3 * var(--fmpx-p));
+  margin-left: calc(50% - 50vw + 4 * var(--fmpx-p));
+}
+
+/* ---------------- small windows ---------------- */
+.fmpx-m-modal {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(13, 10, 21, 0.8);
+}
+.fmpx-m-box {
+  max-width: calc(100% - 24px);
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  padding: calc(8 * var(--fmpx-p));
+}
+.fmpx-m-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.fmpx-m-col > * + * {
+  margin-top: 12px;
+}
+.fmpx-m-col .fmpx-m-close {
+  align-self: flex-end;
+}
+.fmpx-m-share {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.fmpx-m-share > * {
+  margin: 10px 14px;
+}
+.fmpx-m-share canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+.fmpx-m-url {
+  width: 300px;
+  max-width: 100%;
+  height: 44px;
+  padding: 0 8px;
+  font-size: 16px;
+  color: var(--fmpx-text);
+  background: var(--fmpx-deep);
+  border: var(--fmpx-b) solid var(--fmpx-gray);
+  border-radius: 0;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.fmpx-m-menus {
+  width: 420px;
+  max-width: calc(100vw - 60px);
+}
+.fmpx-m-menus .fmpx-btn {
+  width: 100%;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fmpx-m-cur::after {
+    -webkit-animation: none;
+    animation: none;
+  }
+}
