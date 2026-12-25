@@ -254,8 +254,17 @@
 .fmpx-m-box {
   max-width: calc(100% - 24px);
   max-height: calc(100% - 24px);
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
   padding: calc(8 * var(--fmpx-p));
+}
+/* the frame stays, only what is inside scrolls */
+.fmpx-m-box > .fmpx-m-col {
+  min-height: 0;
+  overflow: auto;
+}
+.fmpx-m-box > .fmpx-m-col > * {
+  flex: none;
 }
 .fmpx-m-col {
   display: flex;

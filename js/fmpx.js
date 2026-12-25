@@ -40,6 +40,62 @@
     return FULLMODE === 'a' || (FULLMODE === 'b' && prefFull());
   }
 
+  /* ---------------- 播放速度 ----------------
+     一顆鈕輪著換；選的存在這台裝置，換片、重新整理都照舊 */
+  var RATES = [1, 0.5, 0.25, 2];
+  var RATEKEY = 'fmpx-speed';
+  try { st.rate = parseFloat(localStorage.getItem(RATEKEY)); } catch (e) { /* 存不了就每次從 ×1 開始 */ }
+  if (RATES.indexOf(st.rate) < 0) { st.rate = 1; }
+
+  /* 換片會讓速度回到 defaultPlaybackRate；iPhone、iPad 可能連這個都不理：載入好、開始播時各補設一遍 */
+  function applyRate() {
+    video.defaultPlaybackRate = st.rate;
+    if (video.playbackRate !== st.rate) {
+      video.playbackRate = st.rate;
+    }
+  }
+
+  /* 鈕上的像素字：用小方格拼，* 是要塗色的格子 */
+  var RATEFONT = {
+    '\u00d7': ['', '', '*...*', '.*.*.', '..*..', '.*.*.', '*...*', '', ''],
+    '.': ['.', '.', '.', '.', '.', '.', '.', '*', '*'],
+    '0': ['.**.', '*..*', '*..*', '*..*', '*..*', '*..*', '*..*', '*..*', '.**.'],
+    '1': ['..*.', '.**.', '..*.', '..*.', '..*.', '..*.', '..*.', '..*.', '.***'],
+    '2': ['.**.', '*..*', '...*', '...*', '..*.', '.*..', '*...', '*...', '****'],
+    '5': ['****', '*...', '*...', '***.', '...*', '...*', '...*', '*..*', '.**.']
+  };
+
+  function renderRate() {
+    var txt = '\u00d7' + st.rate;
+    var c = document.createElement('canvas');
+    var g = c.getContext('2d');
+    var x = 0;
+    c.width = txt.split('').reduce(function (sum, ch) { return sum + RATEFONT[ch][4].length + 1; }, -1);
+    c.height = 9;
+    g.fillStyle = st.rate === 1 ? '#D4CEC7' : '#FFD84A';
+    txt.split('').forEach(function (ch) {
+      RATEFONT[ch].forEach(function (line, y) {
+        for (var i = 0; i < line.length; i++) {
+          if (line.charAt(i) === '*') {
+            g.fillRect(x + i, y, 1, 1);
+          }
+        }
+      });
+      x += RATEFONT[ch][4].length + 1;
+    });
+    ui.speedText.src = c.toDataURL();
+    ui.speedText.style.width = 'calc(' + c.width + ' * var(--fmpx-p))';
+    ui.speed.setAttribute('aria-label', '播放速度 ' + txt + '，按一下換下一種');
+    ui.speed.classList.toggle('fmpx-hot', st.rate !== 1);
+  }
+
+  function nextRate() {
+    st.rate = RATES[(RATES.indexOf(st.rate) + 1) % RATES.length];
+    try { localStorage.setItem(RATEKEY, String(st.rate)); } catch (e) { /* 私密瀏覽等情況存不了，沒關係 */ }
+    applyRate();
+    renderRate();
+  }
+
   /* ---------------- 小工具 ---------------- */
   function el(tag, cls, attrs) {
     var e = document.createElement(tag);
@@ -746,6 +802,11 @@
     r2.appendChild(ui.prev);
     r2.appendChild(ui.play);
     r2.appendChild(ui.next);
+    ui.speedText = el('img', 'fmpx-t', { alt: '', draggable: 'false' });
+    ui.speed = el('button', 'fmpx-btn fmpx-px fmpx-speed', { type: 'button' }, ui.speedText);
+    ui.speed.addEventListener('click', nextRate);
+    renderRate();
+    r2.appendChild(ui.speed);
     /* 「做題目」：不用等播完，直接做這一支的題目（這一支沒有題目就不顯示） */
     /* 題庫是空的：這顆鈕就藏起來，也不放字圖 */
     ui.qdo = el('button', 'fmpx-btn fmpx-px fmpx-qdo', { type: 'button' }, quizOn() ? timg('quiz_ui_do') : null);
@@ -867,7 +928,7 @@
         /* 橫放：影片貼滿高度，控制列放右邊 */
         sh = vh - frame * 2 - 8 * U;
         sw = Math.floor(sh * 9 / 16);
-        root.style.setProperty('--fmpx-cw', ctrlMin + 'px');
+        root.style.setProperty('--fmpx-cw', Math.max(ctrlMin, Math.min(208 * U, vw - sw - frame * 2 - 12 * U)) + 'px');
       } else {
         /* 直放：控制列放影片下面、不蓋字幕；先留現在高度，算完寬度再量一次 */
         for (var fp = 0; fp < 2; fp++) {
@@ -1218,6 +1279,10 @@
   }
 
   function bindVideo() {
+    applyRate();
+    ['loadedmetadata', 'play', 'playing'].forEach(function (n) {
+      video.addEventListener(n, applyRate);
+    });
     video.addEventListener('play', function () {
       /* 做題途中又按了播放：題目收起來 */
       closeEpQuiz();

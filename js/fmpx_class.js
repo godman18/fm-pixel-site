@@ -194,6 +194,62 @@
         memOnly = true;
       }
     }
+    /* read the saved menus again, but stay on the menu this page is showing */
+    function reread() {
+      var id = S.cur;
+      load();
+      if (S.menus.some(function (m) { return m.id === id; })) {
+        S.cur = id;
+      }
+    }
+    /* another tab or window saved something: take it over before this page saves, or it would be lost */
+    function synced() {
+      if (!S || memOnly || view === 'site') {
+        return;   /* enter() reads them anyway */
+      }
+      var old = S;
+      var was = JSON.stringify(menu());
+      var at = ids()[playing >= 0 ? playing : cursor];
+      reread();
+      if (JSON.stringify(S.menus) === JSON.stringify(old.menus)) {
+        return;
+      }
+      var same = JSON.stringify(menu()) === was;
+      var i = ids().indexOf(at);
+      if (playing >= 0) {
+        if (i < 0) {
+          S = old;   /* the film on screen was taken out: let it play on, back() reads again */
+        } else if (!same) {
+          playing = cursor = i;
+          dress(i);
+          api.layout();
+          if (!st.ended) {
+            api.refresh();
+          }
+        }
+        return;
+      }
+      if (box && box.again) {
+        box.again();
+      }
+      if (same) {
+        return;
+      }
+      if (box && !box.again) {
+        closeBox();
+      }
+      note = null;
+      if (i >= 0) {
+        cursor = i;
+      }
+      if (view === 'pick') {
+        drawPick(true);
+      } else if (typing() && !cancelDrag) {
+        dirty = true;
+      } else {
+        drawWall();
+      }
+    }
     function known(id) { return !!films[id]; }
     function menu() { return core.current(S); }
     function ids() { return core.live(menu(), known); }
@@ -538,8 +594,10 @@
         var inp = el('input', '', { type: 'text', maxlength: String(NAME_MAX), 'aria-label': w('name'), placeholder: w('name') });
         inp.value = m.name;
         inp.addEventListener('input', function () {
-          m.name = core.cleanName(inp.value) || defName(m.id);
-          save();
+          if (menu().id === m.id) {   /* not when it was deleted in another tab meanwhile */
+            menu().name = core.cleanName(inp.value) || defName(m.id);
+            save();
+          }
         });
         inp.addEventListener('keydown', function (ev) {
           if (ev.key === 'Enter' && !ev.isComposing) {
@@ -656,9 +714,7 @@
     /* ---- arranging: take out, drag ---- */
     function tools(t, f, i) {
       var x = btn(T(w('x'), { size: 16 }), function () {
-        var a = ids();
-        a.splice(i, 1);
-        change(a);
+        change(ids().filter(function (id) { return id !== f.id; }));
         note = function () {
           return [T(w('removed', { t: f.title }), { size: 12, w: across(76), lines: 1 }), btn(T(w('undo')), function () {
             var b = ids();
@@ -682,7 +738,10 @@
           return;
         }
         move(i, i + d);
-        wall.querySelectorAll('.fmpx-m-grip')[i + d].focus();
+        var to = wall.querySelectorAll('.fmpx-m-grip')[i + d];
+        if (to) {
+          to.focus();
+        }
       });
       t.appendChild(el('div', 'fmpx-m-tools', null, x, g));
       /* mouse: the whole tile; finger: only the grip, or the wall could not be scrolled */
@@ -695,7 +754,8 @@
       });
     }
     function move(a, b) {
-      if (a !== b) {
+      /* the numbers count only while the screen shows what is saved (another tab may have changed it) */
+      if (a !== b && tiles.map(function (t) { return t.getAttribute('data-id'); }).join() === ids().join()) {
         change(core.move(ids(), a, b));
         note = null;
       }
@@ -860,9 +920,8 @@
       api.close();
     }
     function back() {
-      var fs = list();
       var i = playing;
-      var f = fs[i];
+      var f = list()[i];
       var fin = toNext || st.ended;
       stopTimers();
       toNext = false;
@@ -873,7 +932,14 @@
       undress();
       api.dropQuiz();
       api.refresh();
+      reread();
+      var fs = list();
       cursor = i;
+      if (fs.indexOf(f) >= 0) {
+        cursor = i = fs.indexOf(f);
+      } else {
+        fin = false;
+      }
       if (fin && f) {
         var nx = i + 1;
         while (nx < fs.length && isDone(fs[nx])) {
@@ -976,6 +1042,7 @@
         go(view === 'wall' && list().length ? 'wall' : 'edit');
       }, 'fmpx-m-del');
       modal(T(w('menus'), { size: 16 }), [rows, del]);
+      box.again = menusBox;
     }
     function shareBox() {
       var hash = core.link(ids(), menu().name);
@@ -1263,6 +1330,17 @@
         ui.bar.addEventListener('pointerup', function () {
           if (playing >= 0) {
             ui.bar.blur();
+          }
+        });
+        window.addEventListener('storage', function (ev) {
+          if (ev.key === STORE) {
+            synced();
+          }
+        });
+        /* a phone may put a tab to sleep and drop the event above: look again when it comes back */
+        document.addEventListener('visibilitychange', function () {
+          if (!document.hidden) {
+            synced();
           }
         });
         document.addEventListener('fullscreenchange', function () {

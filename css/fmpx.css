@@ -1131,6 +1131,62 @@
 .fmpx-land.fmpx-full .fmpx-stage { width: auto; flex: none; }
 .fmpx-land.fmpx-full .fmpx-ctrl { margin-top: 0; margin-left: calc(8 * var(--fmpx-p)); flex: none; }
 
+/* ---- 播放速度鈕：固定寬度，換數字時旁邊的鈕不會跑；不是 ×1 時黃框黃字 ---- */
+.fmpx-row .fmpx-speed {
+  width: calc(28 * var(--fmpx-p));
+  padding-left: 0;
+  padding-right: 0;
+}
+.fmpx-speed img {
+  height: calc(9 * var(--fmpx-p));
+}
+/* 多了一顆：間隔收一點，其他鈕還是排在原來那一排 */
+.fmpx-land .fmpx-row .fmpx-btn {
+  margin: 0 var(--fmpx-p);
+}
+.fmpx-land.fmpx-full.fmpx-wide .fmpx-row .fmpx-btn {
+  margin: 0 calc(2 * var(--fmpx-p));
+}
+/* 「做題目」排得進同一排的畫面：速度鈕還是在最右邊 */
+.fmpx-land:not(.fmpx-full) .fmpx-speed {
+  order: 1;
+}
+.fmpx-land:not(.fmpx-full) .fmpx-qdo {
+  padding-left: calc(4 * var(--fmpx-p));
+  padding-right: calc(4 * var(--fmpx-p));
+}
+@media (min-width: 600px) {
+  .fmpx-port .fmpx-speed {
+    order: 1;
+  }
+}
+@media (max-width: 480px) {
+  .fmpx-port .fmpx-row + .fmpx-row,
+  .fmpx-port.fmpx-full .fmpx-row + .fmpx-row {
+    width: calc(100vw - 4px);
+    margin-left: calc(50% - 50vw + 2px);
+  }
+  .fmpx-port .fmpx-row .fmpx-btn {
+    margin: 0 var(--fmpx-p);
+  }
+  .fmpx-port .fmpx-row .fmpx-back,
+  .fmpx-port .fmpx-row .fmpx-back + .fmpx-btn {
+    padding-left: calc(2 * var(--fmpx-p));
+    padding-right: calc(2 * var(--fmpx-p));
+  }
+}
+/* 很窄的手機：「回選關」只留字，不放箭頭 */
+@media (max-width: 389px) {
+  .fmpx-port .fmpx-row .fmpx-back .fmpx-t:first-child {
+    display: none;
+  }
+}
+@media (max-width: 374px) {
+  .fmpx-port .fmpx-row .fmpx-btn {
+    margin: 0 1px;
+  }
+}
+
 /* ---- landscape films only (js sets fmpx-wide): bigger picture when the phone is held sideways ---- */
 .fmpx-widetip {
   margin-top: calc(4 * var(--fmpx-p));
