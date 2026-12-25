@@ -710,6 +710,10 @@
     video.playsInline = true;
     video.controls = false;
     screen.appendChild(video);
+    ui.ccText = el('div', 'fmpx-cct');
+    ui.cc = el('div', 'fmpx-cc', null, ui.ccText);
+    ui.cc.hidden = true;
+    screen.appendChild(ui.cc);
     ui.empty = el('div', 'fmpx-empty', null,
       el('div', 'fmpx-blink', null, timg('icon_left', 3, '')),
       timg('ui_pick'),
@@ -828,6 +832,167 @@
     return pl;
   }
 
+  /* ---------------- 大字幕 ----------------
+     v.cc 只在上鎖的 pack 裡，一筆＝[開始秒, 結束秒, 字（\n 分行）, [[第幾行, 起, 迄, 亮, 暗], …]]。
+     沒有 v.cc 就不畫、版面照舊。
+     cover：蓋住片裡的小字；side：直片右邊的空位；under：橫片下面的空位 */
+  var CC_MAX = 72;    /* 字最大幾點 */
+  var CC_LINE = 1.36; /* 行高，跟 css 的 .fmpx-cct 一樣；都照兩行留高度 */
+  var CC_BAND = 231 / 1920; /* 直片字幕帶的上緣到片子底，佔片高多少 */
+  var CC_GAP = 0.3;   /* 兩句中間空不到這麼久就不收 */
+  var cc = { list: [], mode: '', size: 0, w: 0, at: -1, marks: [], raf: 0 };
+
+  function ccAt(t) {
+    for (var i = cc.list.length - 1; i >= 0; i--) {
+      if (t >= cc.list[i][0]) {
+        var next = cc.list[i + 1];
+        return (t < cc.list[i][1] || (next && next[0] - cc.list[i][1] < CC_GAP)) ? i : -1;
+      }
+    }
+    return -1;
+  }
+
+  function ccShow(i) {
+    cc.at = i;
+    cc.marks = [];
+    ui.ccText.innerHTML = '';
+    ui.cc.classList.toggle('fmpx-cc-none', i < 0);
+    if (i < 0) {
+      return;
+    }
+    cc.list[i][2].split('\n').forEach(function (line, n) {
+      var row = el('div');
+      var x = 0;
+      cc.list[i][3].forEach(function (m) {
+        if (m[0] !== n) {
+          return;
+        }
+        row.appendChild(document.createTextNode(line.slice(x, m[1])));
+        var b = el('span');
+        b.appendChild(document.createTextNode(line.slice(m[1], m[2])));
+        row.appendChild(b);
+        cc.marks.push([b, m[3], m[4]]);
+        x = m[2];
+      });
+      row.appendChild(document.createTextNode(line.slice(x)));
+      ui.ccText.appendChild(row);
+    });
+    /* 有一行太長：這一句整個縮到剛好放得下 */
+    ui.ccText.style.fontSize = cc.size + 'px';
+    var w = ui.ccText.offsetWidth + 1;
+    if (w > cc.w) {
+      ui.ccText.style.fontSize = Math.floor(cc.size * cc.w / w * 10) / 10 + 'px';
+    }
+  }
+
+  function ccDraw() {
+    /* 做題目時也收起來，免得看著字幕作答 */
+    var on = cc.mode && !epQ && !st.loadingId && !st.loadFailed;
+    var t = video.currentTime || 0;
+    var i = on ? ccAt(t) : -1;
+    if (i !== cc.at) {
+      ccShow(i);
+    }
+    if (i >= 0) {
+      /* 兩句中間的空檔：顏色照上一句結尾 */
+      t = Math.min(t, cc.list[i][1] - 0.001);
+      cc.marks.forEach(function (m) {
+        m[0].className = t >= m[1] && t < m[2] ? 'fmpx-cc-y' : '';
+      });
+    }
+  }
+
+  /* 播放時每一格畫面看一次（timeupdate 一秒只有四次，會慢半拍） */
+  function ccTick() {
+    cc.raf = 0;
+    ccDraw();
+    if (cc.mode && !video.paused && !video.ended) {
+      cc.raf = window.requestAnimationFrame(ccTick);
+    }
+  }
+
+  function ccKick() {
+    if (cc.raf) {
+      ccDraw();
+    } else {
+      ccTick();
+    }
+  }
+
+  /* 量版面之前先把大字拿開 */
+  function ccOff() {
+    cc.mode = '';
+    ui.cc.hidden = true;
+    ui.stage.style.marginBottom = '';
+    root.classList.remove('fmpx-ccs', 'fmpx-ccslim');
+  }
+
+  function ccLayout(vw, vh, sw, sh, frame, fullOn, wide) {
+    cc.list = (st.cur && verOf(films[st.cur], st.ver).cc) || [];
+    cc.at = -2;
+    if (!cc.list.length) {
+      return;
+    }
+    var host = ui.screen;
+    var h;
+    /* 手機直放時螢幕框會被擠窄幾點，影片上下就多出黑邊：照畫面上真的寬度算 */
+    var fw = Math.min(sw, video.offsetWidth);
+    if (wide) {
+      h = vh - sh - frame * 2 - 12 * U;
+      if (!fullOn || !st.land) {
+        h -= ui.ctrl.offsetHeight + 4 * U + (fullOn ? 0 : ui.top.offsetHeight + 7 * U)
+          + (ui.wideTip.hidden ? 0 : ui.wideTip.offsetHeight + 4 * U);
+      }
+      cc.w = fw;
+      cc.size = Math.min(CC_MAX, fw / 12.2, h / 2 / CC_LINE);
+      /* 片裡的字是片寬的 1/30；放大不到兩成就不畫 */
+      if (cc.size < fw / 30 * 1.2) {
+        return;
+      }
+      cc.mode = 'under';
+      h = Math.ceil(cc.size * CC_LINE * 2);
+      ui.stage.style.marginBottom = (h + 4 * U) + 'px';
+    } else {
+      cc.mode = 'cover';
+      cc.w = fw * 0.97;
+      cc.size = fw * 0.07; /* 片裡的字是片寬的 0.05 */
+      h = fw * 16 / 9;
+      h = Math.ceil(Math.max(0, (sh - h) / 2) + h * CC_BAND);
+      if (fullOn && st.land) {
+        root.classList.add('fmpx-ccs');
+        var cs = window.getComputedStyle(ui.player);
+        var w = vw - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - sw - frame * 2 - 12 * U;
+        var room = function () {
+          return (vh - ui.ctrl.offsetHeight - 14 * U) / 2 / CC_LINE;
+        };
+        var most = Math.min(CC_MAX, w / 13);
+        if (room() < most) {
+          /* 矮螢幕放影片單：先不列「下一段」 */
+          root.classList.add('fmpx-ccslim');
+        }
+        most = Math.min(most, room());
+        if (most > cc.size) {
+          cc.mode = 'side';
+          cc.size = most;
+          cc.w = Math.min(w, most * 13);
+          h = Math.ceil(most * CC_LINE * 2);
+          host = ui.ctrl;
+          root.style.setProperty('--fmpx-ccx', Math.max(0, cc.w - parseFloat(root.style.getPropertyValue('--fmpx-cw'))) + 'px');
+        } else {
+          root.classList.remove('fmpx-ccs', 'fmpx-ccslim');
+        }
+      }
+    }
+    if (ui.cc.parentNode !== host || host === ui.ctrl) {
+      /* 放在影片裡時要在「載入中」和大播放鈕的下面 */
+      host.insertBefore(ui.cc, host === ui.ctrl ? null : ui.empty);
+    }
+    ui.cc.className = 'fmpx-cc fmpx-cc-' + cc.mode;
+    ui.cc.style.width = cc.mode === 'side' ? cc.w + 'px' : '';
+    ui.cc.style.height = h + 'px';
+    ui.cc.hidden = false;
+  }
+
   /* ---------------- 版面 ---------------- */
   /* landscape film (1920x1080)? all the others are 9:16 */
   function isWide() {
@@ -867,6 +1032,7 @@
     st.land = vw > vh;
     var fullOn = fullActive();
     root.classList.toggle('fmpx-full', fullOn);
+    ccOff();
     if (ui.fullBtn) { ui.fullBtn.firstChild.textContent = fullOn ? '縮小' : '全版面'; }
     var newU = pickU(vw, vh);
     root.style.setProperty('--fmpx-vh', vh + 'px');
@@ -952,6 +1118,7 @@
     }
     root.style.setProperty('--fmpx-sw', sw + 'px');
     root.style.setProperty('--fmpx-sh', sh + 'px');
+    ccLayout(vw, vh, sw, sh, frame, fullOn, wide);
     if (ui.links) {
       updateLinks();
     }
@@ -1137,6 +1304,7 @@
 
   /* 「想多看一點」只在播完停住時出現；拖時間、做題目、回選關時收起來 */
   function updateLinks() {
+    ccKick();
     ui.links.hidden = !(ui.links.firstChild && st.ended && !st.dragging && !epQ && (st.land || st.open));
     if (ui.links.hidden) {
       return;
@@ -1301,6 +1469,9 @@
       if (!video.paused) {
         ui.bigText.hidden = true;
       }
+    });
+    ['seeking', 'seeked', 'timeupdate'].forEach(function (n) {
+      video.addEventListener(n, ccKick);
     });
     video.addEventListener('seeking', function () {
       if (st.ended) {

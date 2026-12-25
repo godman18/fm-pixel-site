@@ -1202,6 +1202,55 @@
   flex-basis: 100%;
 }
 
+/* ---------------- 大字幕（位置和大小由 js/fmpx.js 的 ccLayout 算） ---------------- */
+.fmpx-cc {
+  pointer-events: none;
+  font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  color: #FFF;
+}
+.fmpx-cc-none {
+  visibility: hidden;
+}
+.fmpx-cct {
+  display: inline-block;
+  white-space: nowrap;
+  line-height: 1.36;
+}
+.fmpx-cc-y {
+  color: var(--fmpx-yellow);
+}
+.fmpx-cc-cover,
+.fmpx-cc-under {
+  position: absolute;
+  left: calc(3 * var(--fmpx-p));
+  right: calc(3 * var(--fmpx-p));
+  display: flex;
+  justify-content: center;
+  text-align: center;
+}
+.fmpx-cc-cover {
+  bottom: calc(3 * var(--fmpx-p));
+  align-items: center;
+  background: #000;
+}
+.fmpx-cc-under {
+  top: calc(100% + 4 * var(--fmpx-p));
+}
+.fmpx-cc-side {
+  margin-top: calc(6 * var(--fmpx-p));
+}
+.fmpx-ccs .fmpx-ctrl {
+  margin-right: var(--fmpx-ccx, 0px);
+}
+/* 字放在旁邊時整排比較寬：避開手機的瀏海 */
+.fmpx-land.fmpx-full.fmpx-ccs .fmpx-player {
+  padding-left: max(4px, env(safe-area-inset-left, 0px));
+  padding-right: max(4px, env(safe-area-inset-right, 0px));
+}
+.fmpx-ccslim .fmpx-m-now + * {
+  display: none;
+}
+
 /* ---------------- practice pages: cards at the bottom of a level tab, full-screen page when started ---------------- */
 .fmpx-pcard {
   max-width: calc(174 * var(--fmpx-p));
