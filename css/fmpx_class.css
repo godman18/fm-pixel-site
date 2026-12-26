@@ -318,3 +318,113 @@
     animation: none;
   }
 }
+
+/* ---------------- "video list" is one character longer than the old word: these rows sit a little tighter, so that they still fit ---------------- */
+@media (max-width: 419px), (orientation: landscape) and (max-width: 851px) {
+  .fmpx-m-head .fmpx-m-home,
+  .fmpx-m-head .fmpx-m-switch,
+  .fmpx-m-head .fmpx-m-toedit {
+    padding-left: calc(3 * var(--fmpx-p));
+    padding-right: calc(3 * var(--fmpx-p));
+  }
+}
+@media (max-width: 389px), (orientation: landscape) and (max-width: 835px) {
+  .fmpx-m-head .fmpx-m-home,
+  .fmpx-m-head .fmpx-m-switch,
+  .fmpx-m-head .fmpx-m-toedit {
+    padding-left: calc(2 * var(--fmpx-p));
+    padding-right: calc(2 * var(--fmpx-p));
+  }
+}
+@media (max-width: 389px) {
+  .fmpx-m-wall:not(.fmpx-m-edit) .fmpx-m-head {
+    padding-left: calc(3 * var(--fmpx-p));
+    padding-right: calc(3 * var(--fmpx-p));
+  }
+  .fmpx-m-wall:not(.fmpx-m-edit) .fmpx-m-head > * {
+    margin-left: var(--fmpx-p);
+    margin-right: var(--fmpx-p);
+  }
+}
+/* player: the back button has a third picture only while a film of the list plays */
+@media (min-width: 360px) and (max-width: 413px) {
+  .fmpx-port .fmpx-back:has(.fmpx-t:nth-child(3)),
+  .fmpx-port .fmpx-back:has(.fmpx-t:nth-child(3)) ~ .fmpx-btn {
+    margin-left: 1px;
+    margin-right: 1px;
+  }
+  .fmpx-port .fmpx-back:has(.fmpx-t:nth-child(3)) {
+    margin-left: 0;
+  }
+  .fmpx-port .fmpx-back:has(.fmpx-t:nth-child(3)) ~ .fmpx-speed {
+    margin-right: 0;
+  }
+}
+@media (min-width: 390px) and (max-width: 411px) {
+  .fmpx-port .fmpx-back:has(.fmpx-t:nth-child(3)),
+  .fmpx-port .fmpx-back:has(.fmpx-t:nth-child(3)) ~ .fmpx-btn {
+    margin-left: 0.75px;
+    margin-right: 0.75px;
+  }
+  .fmpx-port .fmpx-back:has(.fmpx-t:nth-child(3)) {
+    margin-left: 0;
+    padding-left: 2px;
+  }
+  .fmpx-port .fmpx-back:has(.fmpx-t:nth-child(3)) .fmpx-t:first-child {
+    margin-right: 2px;
+  }
+  .fmpx-port .fmpx-back:has(.fmpx-t:nth-child(3)) + .fmpx-btn {
+    padding-left: 3px;
+    padding-right: 3px;
+  }
+  .fmpx-port .fmpx-back:has(.fmpx-t:nth-child(3)) ~ .fmpx-speed {
+    width: 54px;
+    margin-right: 0;
+  }
+}
+@media (min-width: 360px) and (max-width: 374px) {
+  .fmpx-port .fmpx-back:has(.fmpx-t:nth-child(3)),
+  .fmpx-port .fmpx-back:has(.fmpx-t:nth-child(3)) ~ .fmpx-btn {
+    margin-left: 0.375px;
+    margin-right: 0.375px;
+  }
+  .fmpx-port .fmpx-back:has(.fmpx-t:nth-child(3)),
+  .fmpx-port .fmpx-back:has(.fmpx-t:nth-child(3)) + .fmpx-btn {
+    padding-left: 3px;
+    padding-right: 3px;
+  }
+  .fmpx-port .fmpx-back:has(.fmpx-t:nth-child(3)) {
+    margin-left: -1px;
+  }
+  .fmpx-port .fmpx-back:has(.fmpx-t:nth-child(3)) ~ .fmpx-speed {
+    width: 54px;
+    margin-right: -1px;
+  }
+}
+@media (min-width: 350px) and (max-width: 359px) {
+  .fmpx-port .fmpx-back:has(.fmpx-t:nth-child(3)),
+  .fmpx-port .fmpx-back:has(.fmpx-t:nth-child(3)) ~ .fmpx-btn {
+    margin-left: calc((100vw - 350px) / 13);
+    margin-right: calc((100vw - 350px) / 13);
+  }
+  .fmpx-port .fmpx-back:has(.fmpx-t:nth-child(3)),
+  .fmpx-port .fmpx-back:has(.fmpx-t:nth-child(3)) + .fmpx-btn {
+    padding-left: 3px;
+    padding-right: 3px;
+  }
+  .fmpx-port .fmpx-back:has(.fmpx-t:nth-child(3)) {
+    margin-left: calc((100vw - 350px) / 13 - 2px);
+  }
+  .fmpx-port .fmpx-back:has(.fmpx-t:nth-child(3)) ~ .fmpx-speed {
+    width: 50px;
+    margin-right: calc((100vw - 350px) / 13 - 2px);
+  }
+}
+.fmpx-land.fmpx-full:not(.fmpx-wide) .fmpx-back:has(.fmpx-t:nth-child(3)),
+.fmpx-land.fmpx-full:not(.fmpx-wide) .fmpx-back:has(.fmpx-t:nth-child(3)) + .fmpx-btn {
+  padding-left: calc(3 * var(--fmpx-p));
+  padding-right: calc(3 * var(--fmpx-p));
+}
+.fmpx-land.fmpx-full:not(.fmpx-wide) .fmpx-back:has(.fmpx-t:nth-child(3)) ~ .fmpx-speed {
+  width: calc(27 * var(--fmpx-p));
+}
