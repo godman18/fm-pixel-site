@@ -724,10 +724,10 @@
     ui.big = el('div', 'fmpx-big', { 'aria-hidden': 'true' },
       el('div', 'fmpx-bigbox fmpx-px', null, timg('icon_play', 4, ''), ui.bigText));
     screen.appendChild(ui.big);
-    /* 上鎖版下載、解開影片時的「載入中」（失敗時換成「載入失敗，請再點一次」） */
-    ui.loadText = timg('gate_loading', 1, '');
+    /* 上鎖版下載、解開影片時的進度（失敗時換成「載入失敗，請再點一次」） */
+    ui.wait = waitBox();
     ui.loading = el('div', 'fmpx-big fmpx-loading', { 'aria-live': 'polite' },
-      el('div', 'fmpx-bigbox fmpx-px fmpx-blink', null, ui.loadText));
+      el('div', 'fmpx-bigbox fmpx-px', null, ui.wait.box));
     ui.loading.hidden = true;
     screen.appendChild(ui.loading);
     /* 「想多看一點」：播完才疊在影片下半部，最多兩個，按了跳到那一集 */
@@ -2101,7 +2101,8 @@
 
   /* 加密檔的格式：前 12 位元組是 IV，後面是密文（含驗證碼） */
   function decryptBuf(key, buf) {
-    var all = new Uint8Array(buf);
+    /* getBuf 可能給 Uint8Array：直接用，不再複製一份 */
+    var all = buf.subarray ? buf : new Uint8Array(buf);
     return subtle.decrypt({ name: 'AES-GCM', iv: all.subarray(0, 12) }, key, all.subarray(12));
   }
 
@@ -2117,18 +2118,85 @@
     return subtle.importKey('raw', b64ToBytes(b64), { name: 'AES-GCM' }, true, ['decrypt']);
   }
 
-  function getBuf(url) {
+  /* onPart（可不給）：邊收邊回報 0～1；瀏覽器不能邊收、或不知道總量，就不回報、一次抓完 */
+  function getBuf(url, onPart) {
     return fetch(url, { cache: 'no-cache' }).then(function (r) {
       if (!r.ok) {
         throw new Error('fetch ' + r.status);
       }
-      return r.arrayBuffer();
+      var total = onPart && r.body && r.body.getReader ? Number(r.headers.get('Content-Length')) : 0;
+      return total > 0 ? readParts(r.body.getReader(), total, onPart) : r.arrayBuffer();
+    });
+  }
+
+  /* 先配好一整塊再填，記憶體裡不會有兩份。
+     總量只當估計：伺服器有壓縮時，它是壓縮後的大小，跟收到的位元組數會差一些；收完按真正的位元組數截斷 */
+  function readParts(reader, total, onPart) {
+    var out = new Uint8Array(total);
+    var n = 0;
+    function next() {
+      return reader.read().then(function (part) {
+        if (part.done) {
+          return out.subarray(0, n);
+        }
+        if (n + part.value.length > out.length) {
+          var bigger = new Uint8Array(Math.max(n + part.value.length, out.length * 2));
+          bigger.set(out.subarray(0, n));
+          out = bigger;
+        }
+        out.set(part.value, n);
+        n += part.value.length;
+        onPart(Math.min(1, n / total));
+        return next();
+      });
+    }
+    return next();
+  }
+
+  /* 等待提示：字圖＋百分比，下面一條進度 */
+  function waitBox() {
+    var w = { img: timg('gate_loading', 1, ''), num: el('span', 'fmpx-waitnum', { 'aria-hidden': 'true' }), fill: el('i', 'fmpx-waitfill') };
+    w.box = el('div', 'fmpx-wait', null, el('div', 'fmpx-waitrow', null, w.img, w.num),
+      el('div', 'fmpx-waitbar', null, w.fill, el('i', 'fmpx-waitrun')));
+    /* 「解開中」先抓好：換字時畫面正忙，那時才抓會空一塊 */
+    new Image().src = R(TX.gate_busy.src);
+    return w;
+  }
+
+  /* part：0～1；不給＝不知道幾成，只有光條在跑 */
+  function setWait(w, key, part) {
+    var known = part !== undefined;
+    var pct = known ? Math.floor(part * 100) : 0;
+    setImgKey(w.img, key);
+    if (w.pct === pct && w.known === known) {
+      return;
+    }
+    w.pct = pct;
+    w.known = known;
+    w.num.textContent = known ? pct + '%' : '';
+    w.fill.style.transform = 'scaleX(' + pct / 100 + ')';
+    w.box.classList.toggle('fmpx-waitany', !known);
+  }
+
+  /* 抓開站的資料包，進度顯示在鎖門畫面 */
+  function getPack() {
+    var w = gateUI.wait;
+    return getBuf('data/pack.enc?v=' + encodeURIComponent(GATE.salt.slice(0, 8)), function (part) {
+      setWait(w, 'gate_loading', part);
+    }).then(function (buf) {
+      setWait(w, 'gate_busy');
+      /* 先讓「解開中」畫出來：接下來整理資料時，手機會忙好幾秒 */
+      return new Promise(function (done) {
+        setTimeout(function () {
+          done(buf);
+        }, 50);
+      });
     });
   }
 
   /* 用鑰匙試解 pack.enc；成功就回傳裡面的資料 */
   function openPack(key) {
-    return getBuf('data/pack.enc?v=' + encodeURIComponent(GATE.salt.slice(0, 8))).then(function (buf) {
+    return getPack().then(function (buf) {
       return decryptBuf(key, buf);
     }).then(function (plain) {
       return JSON.parse(fromUtf8(plain));
@@ -2185,13 +2253,20 @@
       URL.revokeObjectURL(blobUrl);
       blobUrl = null;
     }
-    setImgKey(ui.loadText, 'gate_loading');
-    ui.loading.firstChild.classList.add('fmpx-blink');
+    setWait(ui.wait, 'gate_loading');
+    ui.wait.box.classList.remove('fmpx-waitoff');
     ui.loading.hidden = false;
     renderPlayState();
     var enc = v.enc || v.src.replace(/\.mp4$/, '.enc');
     /* data.media: where the films are fetched from; empty means they sit next to the page */
-    getBuf(((PACK && PACK.data.media) || '') + enc + '?v=' + encodeURIComponent(GATE.salt.slice(0, 8))).then(function (buf) {
+    getBuf(((PACK && PACK.data.media) || '') + enc + '?v=' + encodeURIComponent(GATE.salt.slice(0, 8)), function (part) {
+      if (my === loadSeq) {
+        setWait(ui.wait, 'gate_loading', part);
+      }
+    }).then(function (buf) {
+      if (my === loadSeq) {
+        setWait(ui.wait, 'gate_busy');
+      }
       return decryptBuf(KEY, buf);
     }).then(function (plain) {
       if (my !== loadSeq) {
@@ -2219,8 +2294,8 @@
       }
       st.loadingId = 0;
       st.loadFailed = true;
-      setImgKey(ui.loadText, 'gate_loadfail');
-      ui.loading.firstChild.classList.remove('fmpx-blink');
+      setWait(ui.wait, 'gate_loadfail');
+      ui.wait.box.classList.add('fmpx-waitoff');
       ui.loading.hidden = false;
       renderPlayState();
     });
@@ -2230,6 +2305,15 @@
   function gateMsg(key) {
     setImgKey(gateUI.msg, key);
     gateUI.msg.alt = TX[key] ? TX[key].alt : '';
+  }
+
+  /* 等的時候：進度蓋在數字鍵上（gateBusy 時按鍵無效），上面那行提示先收起來 */
+  function gateWaiting(on) {
+    gateUI.msg.hidden = on;
+    gateUI.wait.box.hidden = !on;
+    if (on) {
+      setWait(gateUI.wait, 'gate_loading');
+    }
   }
 
   function gateCells() {
@@ -2308,7 +2392,7 @@
   /* 用密碼試開加密包：成功回傳 {key, pack}；失敗丟出帶種類的錯 */
   function tryOpenPack(pw) {
     return deriveKey(pw).then(function (k) {
-      return getBuf('data/pack.enc?v=' + encodeURIComponent(GATE.salt.slice(0, 8))).then(function (buf) {
+      return getPack().then(function (buf) {
         return decryptBuf(k, buf).then(function (plain) {
           return { key: k, pack: JSON.parse(fromUtf8(plain)) };
         }, function () {
@@ -2337,9 +2421,9 @@
     }
     auto = auto === true;
     gateBusy = true;
-    gateMsg('gate_busy');
+    gateWaiting(true);
     var pw = gateDigits;
-    /* 先讓「解開中」畫出來，再開始算（要算一點時間） */
+    /* 先讓「載入中」畫出來，再開始算（要算一點時間） */
     setTimeout(function () {
       tryOpenPack(pw).catch(function (err) {
         if (!err || err.gateKind !== 'bad') {
@@ -2363,6 +2447,7 @@
           gateOpenFail();
         });
       }, function (err) {
+        gateWaiting(false);
         var kind = err && err.gateKind;
         if (kind === 'bad') {
           if (auto) {
@@ -2430,6 +2515,7 @@
     }
   }
 
+  /* onlyMsg 是 'gate_loading'：頁名下面放進度，沒有數字鍵 */
   function showGate(onlyMsg) {
     root.className = 'fmpx-root fmpx-gating';
     root.innerHTML = '';
@@ -2438,6 +2524,15 @@
     var g = el('div', 'fmpx-gate', { role: 'dialog', 'aria-label': '請輸入密碼' });
     var left = el('div', 'fmpx-gate-col');
     left.appendChild(el('h1', 'fmpx-h1', null, timg('page_title')));
+    gateUI.wait = waitBox();
+    if (onlyMsg === 'gate_loading') {
+      setWait(gateUI.wait, 'gate_loading');
+      left.appendChild(gateUI.wait.box);
+      g.appendChild(left);
+      root.appendChild(g);
+      gateLayout();
+      return;
+    }
     gateUI.msg = timg(onlyMsg || 'gate_prompt', 1, null);
     gateUI.msg.setAttribute('aria-live', 'polite');
     left.appendChild(el('div', 'fmpx-gate-msg', { 'aria-live': 'polite' }, gateUI.msg));
@@ -2468,6 +2563,8 @@
       }
       pad.appendChild(b);
     });
+    gateUI.wait.box.hidden = true;
+    pad.appendChild(gateUI.wait.box);
     g.appendChild(pad);
     root.appendChild(g);
     gateCells();
@@ -2519,6 +2616,8 @@
   }
 
   function gateStart() {
+    /* 一打開就先顯示進度；沒記住鑰匙的，抓到 gate.json 就換成數字鍵 */
+    showGate('gate_loading');
     fetchGate().then(function (g) {
       GATE = g;
       var saved = null;
