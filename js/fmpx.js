@@ -130,6 +130,141 @@
     return p;
   }
 
+  /* ---- card pictures ----
+     Locked site: every picture is its own locked file (e.tenc). It is fetched when its card comes near the
+     visible part of the list, at most 4 at a time, one at a time while a film is loading.
+     Plain site, or an older pack that still holds the pictures: used directly, as before. */
+  var thumbGot = {};   /* file -> address of the opened picture, kept until the page is closed */
+  var thumbOn = {};    /* files being fetched now */
+  var thumbBusy = 0;
+  var thumbWant = [];  /* waiting, in order: { e: film, img: card picture (null: the poster), put: function (url) } */
+  var thumbLate = null;
+  var posterSeq = 0;
+
+  function thumbNow(e) {
+    return e.tenc && !PACK.files[e.thumb] ? thumbGot[e.tenc] : R(e.thumb);
+  }
+
+  function thumbNext() {
+    while (thumbBusy < (st.loadingId ? 1 : 4)) {
+      var w = thumbWant.filter(function (x) { return !thumbOn[x.e.tenc]; })[0];
+      if (!w) {
+        return;
+      }
+      thumbFetch(w.e);
+    }
+  }
+
+  function thumbFetch(e) {
+    var f = e.tenc;
+    thumbOn[f] = true;
+    thumbBusy++;
+    /* the address carries the content number, so the browser may keep the file */
+    fetch(f + '?v=' + e.tv + encodeURIComponent(GATE.salt.slice(0, 8))).then(function (r) {
+      if (!r.ok) {
+        throw new Error('fetch ' + r.status);
+      }
+      return r.arrayBuffer();
+    }).then(function (buf) {
+      return decryptBuf(KEY, buf);
+    }).then(function (plain) {
+      thumbGot[f] = URL.createObjectURL(new Blob([plain], { type: 'image/png' }));
+    }).catch(function () {
+      /* the card keeps its plain color; asked for again the next time it is scrolled into view */
+    }).then(function () {
+      thumbOn[f] = false;
+      thumbBusy--;
+      thumbWant = thumbWant.filter(function (w) {
+        if (w.e.tenc !== f) {
+          return true;
+        }
+        if (thumbGot[f]) {
+          w.put(thumbGot[f]);
+        }
+        return false;
+      });
+      thumbNext();
+    });
+  }
+
+  /* a card came near the visible part, or left it: then it no longer has to wait in line */
+  function thumbNear(img, e, near) {
+    thumbWant = thumbWant.filter(function (w) { return w.img !== img; });
+    if (!near || img.getAttribute('src')) {
+      return;
+    }
+    var url = thumbNow(e);
+    if (url) {
+      img.src = url;
+      return;
+    }
+    thumbWant.push({ e: e, img: img, put: function (u) { img.src = u; } });
+    thumbNext();
+  }
+
+  /* box: the element that really scrolls */
+  function lazyThumb(img, e, box) {
+    var url = thumbNow(e);
+    if (url) {
+      if (!e.tenc) {
+        img.setAttribute('loading', 'lazy');
+      }
+      img.src = url;
+      return;
+    }
+    if (window.IntersectionObserver) {
+      if (!box.fmpxSpy) {
+        box.fmpxSpy = new IntersectionObserver(function (list) {
+          list.forEach(function (x) { thumbNear(x.target, x.target.fmpxFilm, x.isIntersecting); });
+        }, { root: box, rootMargin: '300px 0px' });
+      }
+      img.fmpxFilm = e;
+      box.fmpxSpy.observe(img);
+      return;
+    }
+    /* very old browsers: look every half second */
+    if (!thumbLate) {
+      thumbLate = [];
+      setInterval(thumbLook, 500);
+    }
+    thumbLate.push({ img: img, e: e, box: box, near: false });
+  }
+
+  function thumbLook() {
+    thumbLate = thumbLate.filter(function (x) { return document.body.contains(x.img) && !x.img.getAttribute('src'); });
+    thumbLate.forEach(function (x) {
+      var a = x.img.getBoundingClientRect();
+      var b = x.box.getBoundingClientRect();
+      var near = a.height > 0 && a.bottom > b.top - 300 && a.top < b.bottom + 300;
+      if (near !== x.near) {
+        x.near = near;
+        thumbNear(x.img, x.e, near);
+      }
+    });
+  }
+
+  /* the picture behind the player; e null: none. A late picture is used only if the film is still the same */
+  function setPoster(e) {
+    var my = ++posterSeq;
+    var url = e && thumbNow(e);
+    thumbWant = thumbWant.filter(function (w) { return w.img; });
+    if (url) {
+      video.poster = url;
+      return;
+    }
+    video.removeAttribute('poster');
+    if (e) {
+      thumbWant.unshift({
+        e: e, img: null, put: function (u) {
+          if (my === posterSeq) {
+            video.poster = u;
+          }
+        }
+      });
+      thumbNext();
+    }
+  }
+
   function sizeImg(img) {
     var t = TX[img.getAttribute('data-fmpx-k')];
     var m = parseFloat(img.getAttribute('data-fmpx-m')) || 1;
@@ -194,6 +329,7 @@
   /* ---------------- 選關 ---------------- */
   function buildSelect() {
     var sel = el('section', 'fmpx-select', { 'aria-label': '選關' });
+    ui.select = sel;
     var head = el('header', 'fmpx-head');
     var h1 = el('h1', 'fmpx-h1', null, timg('page_title'));
     if (LOCKED) {
@@ -363,7 +499,6 @@
       ui.gbank.hidden = true;
     }
     sel.appendChild(levels);
-    ui.select = sel;
     return sel;
   }
 
@@ -378,7 +513,8 @@
       card = el('button', 'fmpx-card fmpx-px', {
         type: 'button', 'data-ep': e.id, 'aria-label': (e.no || e.id) + ' ' + e.title + '，' + secs
       });
-      var th = el('img', 'fmpx-thumb', { src: R(e.thumb), alt: '', loading: 'lazy', draggable: 'false' });
+      var th = el('img', 'fmpx-thumb', { alt: '', draggable: 'false' });
+      lazyThumb(th, e, ui.select);
       card.appendChild(th);
       card.appendChild(el('div', 'fmpx-card-top', null, timg(e.text.no, 1, ''), timg(e.text.title, 1, '')));
       var bot = el('div', 'fmpx-card-bot');
@@ -1190,12 +1326,8 @@
     });
     var waitLoad = false;
     if (changed) {
-      if (v.w > v.h) {
-        /* the card picture is an upright cut-out, so it cannot be the poster here */
-        video.removeAttribute('poster');
-      } else {
-        video.poster = R(e.thumb);
-      }
+      /* the card picture is an upright cut-out, so it cannot be the poster of a wide film */
+      setPoster(v.w > v.h ? null : e);
       if (LOCKED) {
         /* 上鎖版：下載加密的影片、解開後才放進 <video>；等的時候顯示「載入中」 */
         waitLoad = true;
@@ -2051,6 +2183,7 @@
   var GATE = null;
   var KEY_STORE = 'fmpx-key-v1';
   var blobUrl = null;
+  var filmCtl = null;
   var loadSeq = 0;
   var gateUI = {};
   var gateDigits = '';
@@ -2119,8 +2252,8 @@
   }
 
   /* onPart（可不給）：邊收邊回報 0～1；瀏覽器不能邊收、或不知道總量，就不回報、一次抓完 */
-  function getBuf(url, onPart) {
-    return fetch(url, { cache: 'no-cache' }).then(function (r) {
+  function getBuf(url, onPart, signal) {
+    return fetch(url, { cache: 'no-cache', signal: signal }).then(function (r) {
       if (!r.ok) {
         throw new Error('fetch ' + r.status);
       }
@@ -2197,7 +2330,11 @@
   /* 用鑰匙試解 pack.enc；成功就回傳裡面的資料 */
   function openPack(key) {
     return getPack().then(function (buf) {
-      return decryptBuf(key, buf);
+      return decryptBuf(key, buf).catch(function () {
+        throw tagged('bad');
+      });
+    }, function () {
+      throw tagged('net');
     }).then(function (plain) {
       return JSON.parse(fromUtf8(plain));
     });
@@ -2253,6 +2390,11 @@
       URL.revokeObjectURL(blobUrl);
       blobUrl = null;
     }
+    /* stop the film that was still coming down: its download would slow this one */
+    if (filmCtl) {
+      filmCtl.abort();
+    }
+    filmCtl = window.AbortController ? new AbortController() : null;
     setWait(ui.wait, 'gate_loading');
     ui.wait.box.classList.remove('fmpx-waitoff');
     ui.loading.hidden = false;
@@ -2263,7 +2405,7 @@
       if (my === loadSeq) {
         setWait(ui.wait, 'gate_loading', part);
       }
-    }).then(function (buf) {
+    }, filmCtl ? filmCtl.signal : undefined).then(function (buf) {
       if (my === loadSeq) {
         setWait(ui.wait, 'gate_busy');
       }
@@ -2280,6 +2422,7 @@
         /* 換 src 就會自己載入 */
       }
       st.loadingId = 0;
+      thumbNext();
       ui.loading.hidden = true;
       renderProgress();
       if (wantPlay && !prac && !(CL && CL.wall(my))) {
@@ -2293,6 +2436,7 @@
         return;
       }
       st.loadingId = 0;
+      thumbNext();
       st.loadFailed = true;
       setWait(ui.wait, 'gate_loadfail');
       ui.wait.box.classList.add('fmpx-waitoff');
@@ -2633,11 +2777,18 @@
       return importRaw(saved).then(function (k) {
         key = k;
         return openPack(k);
+      }, function () {
+        throw tagged('bad');
       }).then(function (pack) {
         unlocked(key, pack);
       }).catch(function (err) {
-        /* 記住的鑰匙解不開（多半是換版了）：清掉，回鎖門畫面 */
-        forgetKey();
+        if (err && err.gateKind === 'bad') {
+          /* 記住的鑰匙解不開（多半是換版了）：清掉，回鎖門畫面 */
+          forgetKey();
+        } else if (err && err.gateKind === 'net') {
+          /* only the network failed: keep the key, show the network message, a tap starts over */
+          GATE = null;
+        }
         throw err;
       });
     }).catch(function () {
@@ -2658,7 +2809,7 @@
   /* 給 js/fmpx_class.js 用的東西 */
   function classApi() {
     return {
-      el: el, timg: timg, R: R, ui: ui, st: st, films: films,
+      el: el, timg: timg, thumb: lazyThumb, ui: ui, st: st, films: films,
       root: function () { return root; },
       data: function () { return D; },
       u: function () { return U; },

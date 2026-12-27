@@ -563,8 +563,10 @@
         at.type = 'button';
         at['aria-label'] = w('nth', { n: i + 1 }) + ' ' + f.title;
       }
+      var pic = el('img', 'fmpx-thumb', { alt: '', draggable: 'false' });
+      api.thumb(pic, f, bodyEl);
       var t = el(edit ? 'div' : 'button', 'fmpx-card fmpx-m-tile fmpx-px' + (done ? ' fmpx-m-done' : ''), at,
-        el('img', 'fmpx-thumb', { src: api.R(f.thumb), alt: '', draggable: 'false' }),
+        pic,
         el('div', 'fmpx-card-top', null,
           el('div', 'fmpx-m-line', null, num, done ? T(w('played'), { size: 12, color: C.green }) : null), title),
         bot);

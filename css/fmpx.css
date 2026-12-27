@@ -339,6 +339,10 @@
   image-rendering: pixelated;
   display: block;
 }
+/* not fetched yet: without this some browsers draw a thin frame around an empty picture */
+.fmpx-thumb:not([src]) {
+  visibility: hidden;
+}
 .fmpx-card-top,
 .fmpx-card-bot {
   position: absolute;
