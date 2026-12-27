@@ -1140,7 +1140,7 @@
 .fmpx-speed img {
   height: calc(9 * var(--fmpx-p));
 }
-/* 多了一顆：間隔收一點，其他鈕還是排在原來那一排 */
+/* 多了一顆：間隔收一點，其他鈕照舊同一排 */
 .fmpx-land .fmpx-row .fmpx-btn {
   margin: 0 var(--fmpx-p);
 }
