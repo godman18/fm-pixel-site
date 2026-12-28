@@ -225,8 +225,9 @@
 .fmpx-subtabs .fmpx-tab:last-child {
   margin-right: 0;
 }
-/* no practice list while picking films */
-.fmpx-m-pick .fmpx-tab-play {
+/* no practice list and no second lock while picking films */
+.fmpx-m-pick .fmpx-tab-play,
+.fmpx-m-pick #fmpx-tab-lin {
   display: none;
 }
 /* phones held upright: the four big ones stay on one line (390, 375, 360 wide) */

@@ -1116,7 +1116,7 @@
       }
       api.video().pause();
       hush = st.loadingId || hush;
-      if (st.level === 'quiz' || st.level === 'games' || st.level === 'play') {
+      if (st.level === 'quiz' || st.level === 'games' || st.level === 'play' || st.level === 'lin') {
         api.setLevel(st.lastList || api.data().levels[0].id);
       }
       if (view === 'site') {

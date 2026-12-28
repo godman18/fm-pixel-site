@@ -360,7 +360,7 @@
           /* quiz and games are never remembered; while picking films there is no practice list */
           var pick = root.classList.contains('fmpx-m-pick');
           setLevel(tabMem(g.id, g.levels.filter(function (id) {
-            return ui.panels[id] && !(pick && id === 'play');
+            return ui.panels[id] && !(pick && id === 'play') && !(id === 'lin' && (pick || !KEY2));
           })) || g.levels[0]);
         }
         fold(g.id);
@@ -452,20 +452,10 @@
       if (lv.text.banner) {
         p.appendChild(el('div', 'fmpx-banner', null, timg(lv.text.banner)));
       }
-      if (!lv.seasons.length) {
+      if (!lv.seasons.length && lv.id !== 'lin') {
         p.appendChild(el('div', 'fmpx-notyet-box fmpx-px', null, timg('ui_level_notyet')));
       }
-      lv.seasons.forEach(function (s) {
-        var sec = el('section', 'fmpx-season', { 'aria-label': s.name });
-        sec.appendChild(el('h2', '', null, timg(s.text.name)));
-        var grid = el('div', 'fmpx-grid');
-        s.episodes.forEach(function (e) {
-          levelOf[e.id] = lv.id;
-          grid.appendChild(buildCard(e));
-        });
-        sec.appendChild(grid);
-        p.appendChild(sec);
-      });
+      fillLevel(p, lv);
       if (lv.practice) {
         p.appendChild(buildPractice(lv.practice));
       }
@@ -500,6 +490,20 @@
     }
     sel.appendChild(levels);
     return sel;
+  }
+
+  function fillLevel(p, lv) {
+    lv.seasons.forEach(function (s) {
+      var sec = el('section', 'fmpx-season', { 'aria-label': s.name });
+      sec.appendChild(el('h2', '', null, timg(s.text.name)));
+      var grid = el('div', 'fmpx-grid');
+      s.episodes.forEach(function (e) {
+        levelOf[e.id] = lv.id;
+        grid.appendChild(buildCard(e));
+      });
+      sec.appendChild(grid);
+      p.appendChild(sec);
+    });
   }
 
   /* isTop：放在頂端「可以看的」那一區的卡（捲動定位、回選關時的焦點都用它） */
@@ -587,10 +591,14 @@
     if (id === 'play' && !ui.tabs.play) {
       return;
     }
+    if (id === 'lin' && !KEY2) {
+      openLin();
+      return;
+    }
     var g = groupOf(id);
     if (id !== 'quiz' && id !== 'games') {
       st.lastLevel = id;
-      if (id !== 'play') {
+      if (id !== 'play' && id !== 'lin') {
         st.lastList = id;
       }
       tabMem('at', [], id);
@@ -796,6 +804,9 @@
     prac = null;
     root.removeChild(me.box);
     root.classList.remove('fmpx-pon');
+    if (me.gate) {
+      layout();
+    }
     focusBack(me.btn);
   }
 
@@ -1171,7 +1182,8 @@
     root.classList.toggle('fmpx-full', fullOn);
     ccOff();
     if (ui.fullBtn) { ui.fullBtn.firstChild.textContent = fullOn ? '縮小' : '全版面'; }
-    var newU = pickU(vw, vh);
+    var newU = prac && prac.gate ? gateU(vw, vh) : pickU(vw, vh);
+    root.classList.toggle('fmpx-gate-row', st.land);
     root.style.setProperty('--fmpx-vh', vh + 'px');
     if (newU !== U) {
       U = newU;
@@ -1398,12 +1410,13 @@
     if (CL && CL.step(d)) {
       return;
     }
-    var i = D.order.indexOf(st.cur);
+    var ord = orderNow();
+    var i = ord.indexOf(st.cur);
     var j = i + d;
-    if (i < 0 || j < 0 || j >= D.order.length) {
+    if (i < 0 || j < 0 || j >= ord.length) {
       return;
     }
-    selectFilm(D.order[j], { play: true, scroll: st.land });
+    selectFilm(ord[j], { play: true, scroll: st.land });
   }
 
   function closeOverlay() {
@@ -1612,6 +1625,13 @@
       }
     });
     video.addEventListener('ended', function () {
+      /* 分成幾段的片：自己接下一段 */
+      var e = films[st.cur];
+      var nx = e.parts && e.versions[e.versions.indexOf(verOf(e, st.ver)) + 1];
+      if (nx && !st.dragging) {
+        selectFilm(e.id, { ver: nx.key, play: true });
+        return;
+      }
       setEnded(true);
       renderProgress(1);
       renderPlayState();
@@ -1724,9 +1744,9 @@
   /* 排課選單（js/fmpx_class.js）；沒有那支程式就是 null，其他照舊 */
   var CL = null;
 
-  /* 上一支、下一支照哪個順序：上課時照選單，平常照全站 */
+  /* 上一支、下一支照哪個順序：上課時照選單，平常照全站；第二道鎖裡面的片自己一個順序 */
   function orderNow() {
-    return (CL && CL.order()) || D.order;
+    return (CL && CL.order()) || (levelOf[st.cur] === 'lin' ? D.lin.order : D.order);
   }
 
   function gamesOn() {
@@ -2132,6 +2152,8 @@
     if (prac) {
       if (k === 'Escape' || k === 'Esc') {
         closePractice();
+      } else if (prac.gate) {
+        onGateKey(ev);
       }
       return;
     }
@@ -2239,8 +2261,9 @@
     return subtle.decrypt({ name: 'AES-GCM', iv: all.subarray(0, 12) }, key, all.subarray(12));
   }
 
+  /* pw：外面那道鎖是打的數字；第二道鎖是位元組（見 deriveKey2） */
   function deriveKey(pw) {
-    return subtle.importKey('raw', utf8(pw), { name: 'PBKDF2' }, false, ['deriveKey']).then(function (base) {
+    return subtle.importKey('raw', pw.subarray ? pw : utf8(pw), { name: 'PBKDF2' }, false, ['deriveKey']).then(function (base) {
       return subtle.deriveKey({
         name: 'PBKDF2', salt: b64ToBytes(GATE.salt), iterations: GATE.iterations, hash: 'SHA-256'
       }, base, { name: 'AES-GCM', length: 256 }, true, ['decrypt']);
@@ -2340,10 +2363,10 @@
     });
   }
 
-  function storeKey(key) {
+  function storeKey(key, name) {
     return subtle.exportKey('raw', key).then(function (raw) {
       try {
-        localStorage.setItem(KEY_STORE, bytesToB64(raw));
+        localStorage.setItem(name || KEY_STORE, bytesToB64(raw));
       } catch (err) {
         /* 私密瀏覽等情況存不了，下次重新輸入即可 */
       }
@@ -2353,6 +2376,7 @@
   function forgetKey() {
     try {
       localStorage.removeItem(KEY_STORE);
+      localStorage.removeItem(KEY2_STORE);
     } catch (err) {
       /* 沒有也沒關係 */
     }
@@ -2400,6 +2424,7 @@
     ui.loading.hidden = false;
     renderPlayState();
     var enc = v.enc || v.src.replace(/\.mp4$/, '.enc');
+    var key = levelOf[st.cur] === 'lin' ? KEY2 : KEY;
     /* data.media: where the films are fetched from; empty means they sit next to the page */
     getBuf(((PACK && PACK.data.media) || '') + enc + '?v=' + encodeURIComponent(GATE.salt.slice(0, 8)), function (part) {
       if (my === loadSeq) {
@@ -2409,7 +2434,7 @@
       if (my === loadSeq) {
         setWait(ui.wait, 'gate_busy');
       }
-      return decryptBuf(KEY, buf);
+      return decryptBuf(key, buf);
     }).then(function (plain) {
       if (my !== loadSeq) {
         return;
@@ -2563,6 +2588,10 @@
     if (gateBusy || !gateDigits) {
       return;
     }
+    if (prac) {
+      linTry(deriveKey2.bind(null, gateDigits));
+      return;
+    }
     auto = auto === true;
     gateBusy = true;
     gateWaiting(true);
@@ -2591,23 +2620,27 @@
           gateOpenFail();
         });
       }, function (err) {
-        gateWaiting(false);
-        var kind = err && err.gateKind;
-        if (kind === 'bad') {
-          if (auto) {
-            /* 自動試的：顯示「密碼不對」但不清空，他可以再加位數或按清除 */
-            gateBusy = false;
-            gateMsg('gate_wrong');
-          } else {
-            gateWrong();
-          }
-        } else {
-          /* 抓不到檔或別的錯：不清空，他可以再按「進入」 */
-          gateBusy = false;
-          gateMsg(kind === 'net' ? 'gate_netfail' : 'gate_reload');
-        }
+        gateFail(err, auto);
       });
     }, 30);
+  }
+
+  function gateFail(err, auto) {
+    gateWaiting(false);
+    var kind = err && err.gateKind;
+    if (kind === 'bad') {
+      if (auto) {
+        /* 自動試的：顯示「密碼不對」但不清空，他可以再加位數或按清除 */
+        gateBusy = false;
+        gateMsg('gate_wrong');
+      } else {
+        gateWrong();
+      }
+    } else {
+      /* 抓不到檔或別的錯：不清空，他可以再按「進入」 */
+      gateBusy = false;
+      gateMsg(kind === 'net' ? 'gate_netfail' : 'gate_reload');
+    }
   }
 
   function onGateKey(ev) {
@@ -2686,6 +2719,13 @@
       gateLayout();
       return;
     }
+    gateForm(g, left);
+    root.appendChild(g);
+    gateLayout();
+  }
+
+  /* 格子和數字鍵：兩道鎖共用 */
+  function gateForm(g, left) {
     gateUI.cells = el('div', 'fmpx-gcells', { role: 'status' });
     left.appendChild(gateUI.cells);
     g.appendChild(left);
@@ -2710,9 +2750,116 @@
     gateUI.wait.box.hidden = true;
     pad.appendChild(gateUI.wait.box);
     g.appendChild(pad);
-    root.appendChild(g);
     gateCells();
-    gateLayout();
+  }
+
+  /* ---------- 分頁裡的第二道鎖 ----------
+     鑰匙＝外面那把鑰匙的位元組接上打的數字，再推一遍。進了站、沒打這一組，data/lin.enc 和那幾支片一樣解不開。
+     D.lin＝入口要的字（在 pack 裡）；集名、封面、片單都在 data/lin.enc，打開後才併進來。 */
+  var KEY2 = null;
+  var KEY2_STORE = 'fmpx-key2-v1';
+
+  function deriveKey2(pw) {
+    return subtle.exportKey('raw', KEY).then(function (raw) {
+      var d = utf8(pw);
+      var mix = new Uint8Array(raw.byteLength + d.length);
+      mix.set(new Uint8Array(raw));
+      mix.set(d, raw.byteLength);
+      return deriveKey(mix);
+    });
+  }
+
+  function linSaved() {
+    try {
+      return localStorage.getItem(KEY2_STORE);
+    } catch (err) {
+      return null;
+    }
+  }
+
+  /* 跟外面那道鎖同一個長相，蓋在選關上面；記住過的就直接開 */
+  function openLin() {
+    if (prac) {
+      return;
+    }
+    video.pause();
+    var back = el('button', 'fmpx-btn fmpx-px fmpx-back', { type: 'button' }, timg('icon_left', 1, ''), timg('ui_back'));
+    back.addEventListener('click', closePractice);
+    var left = el('div', 'fmpx-gate-col', null, el('h2', 'fmpx-h1', null, timg('lin_title')));
+    var g = el('div', 'fmpx-gate', null, left);
+    gateUI.wait = waitBox();
+    gateUI.msg = timg('gate_prompt', 1, null);
+    left.appendChild(el('div', 'fmpx-gate-msg', { 'aria-live': 'polite' }, gateUI.msg));
+    gateDigits = '';
+    gateBusy = false;
+    gateForm(g, left);
+    var box = el('div', 'fmpx-pover', { role: 'dialog', 'aria-modal': 'true', 'aria-label': TX.gate_prompt.alt },
+      el('div', 'fmpx-pbar', null, back), el('div', 'fmpx-pbody', null, g));
+    prac = { box: box, btn: ui.tabs.lin, gate: true };
+    root.appendChild(box);
+    root.classList.add('fmpx-pon');
+    layout();
+    back.focus();
+    var saved = linSaved();
+    if (saved) {
+      linTry(function () { return importRaw(saved); });
+    }
+  }
+
+  function linTry(getKey) {
+    var me = prac;
+    var w = gateUI.wait;
+    var key = null;
+    gateBusy = true;
+    gateWaiting(true);
+    /* 先讓「載入中」畫出來，再開始算（要算一點時間） */
+    setTimeout(function () {
+      getKey().then(function (k) {
+        key = k;
+        return getBuf('data/lin.enc?v=' + encodeURIComponent(GATE.salt.slice(0, 8)), function (part) {
+          setWait(w, 'gate_loading', part);
+        }).catch(function () {
+          throw tagged('net');
+        });
+      }).then(function (buf) {
+        setWait(w, 'gate_busy');
+        return decryptBuf(key, buf).catch(function () {
+          throw tagged('bad');
+        });
+      }).then(function (plain) {
+        var pack = JSON.parse(fromUtf8(plain));
+        return storeKey(key, KEY2_STORE).then(function () {
+          if (prac === me) {
+            linOpen(key, pack);
+          }
+        });
+      }).catch(function (err) {
+        if (prac === me) {
+          gateFail(err, false);
+        }
+      });
+    }, 30);
+  }
+
+  function linOpen(key, pack) {
+    var k;
+    KEY2 = key;
+    for (k in pack.files) {
+      PACK.files[k] = pack.files[k];
+    }
+    for (k in pack.text) {
+      TX[k] = pack.text[k];
+    }
+    D.lin.order = pack.order;
+    D.lin.seasons = pack.seasons;
+    D.lin.text.count = pack.count;
+    fillLevel(ui.panels.lin, D.lin);
+    closePractice();
+    setLevel('lin');
+    /* 網址 # 可能指到這一區的片，打開後再認一次 */
+    if (!st.cur) {
+      readHash();
+    }
   }
 
   function startLocked() {
@@ -2832,6 +2979,10 @@
   function boot(data) {
     D = data;
     TX = D.text;
+    /* 第二道鎖那一區：入口跟其他分頁一起排，內容打開後才有 */
+    if (D.lin) {
+      D.levels = D.levels.concat(D.lin);
+    }
     root = document.getElementById('fmpx-root');
     if (!root || !D) {
       return;
@@ -2865,7 +3016,10 @@
       root.appendChild(ui.gbank);
     }
     var back = isReload() && tabMem('at', D.levels.map(function (lv) { return lv.id; }).concat(ui.tabs.play ? 'play' : []));
-    setLevel(back || D.levels[0].id);
+    if (back === 'lin' && !linSaved()) {
+      back = null;
+    }
+    setLevel(back && back !== 'lin' ? back : D.levels[0].id);
     renderNav();
     ui.prev.disabled = true;
     ui.next.disabled = true;
