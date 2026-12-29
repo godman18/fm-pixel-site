@@ -135,7 +135,8 @@
      visible part of the list, at most 4 at a time, one at a time while a film is loading.
      Plain site, or an older pack that still holds the pictures: used directly, as before. */
   var thumbGot = {};   /* file -> address of the opened picture, kept until the page is closed */
-  var thumbOn = {};    /* files being fetched now */
+  var thumbOn = {};    /* files being fetched now, or waiting for their second try */
+  var thumbFail = {};  /* files whose first try could not be fetched: one more try is due */
   var thumbBusy = 0;
   var thumbWant = [];  /* waiting, in order: { e: film, img: card picture (null: the poster), put: function (url) } */
   var thumbLate = null;
@@ -157,6 +158,7 @@
 
   function thumbFetch(e) {
     var f = e.tenc;
+    var again = false;
     thumbOn[f] = true;
     thumbBusy++;
     /* the address carries the content number, so the browser may keep the file */
@@ -165,6 +167,9 @@
         throw new Error('fetch ' + r.status);
       }
       return r.arrayBuffer();
+    }).catch(function (err) {
+      again = !thumbFail[f];
+      throw err;
     }).then(function (buf) {
       return decryptBuf(KEY, buf);
     }).then(function (plain) {
@@ -172,8 +177,19 @@
     }).catch(function () {
       /* the card keeps its plain color; asked for again the next time it is scrolled into view */
     }).then(function () {
-      thumbOn[f] = false;
       thumbBusy--;
+      thumbFail[f] = again;
+      if (again) {
+        /* once more in 2 seconds, through the same line; not fetched if nothing waits for it by then */
+        setTimeout(function () {
+          thumbOn[f] = false;
+          thumbFail[f] = thumbWant.some(function (w) { return w.e.tenc === f; });
+          thumbNext();
+        }, 2000);
+        thumbNext();
+        return;
+      }
+      thumbOn[f] = false;
       thumbWant = thumbWant.filter(function (w) {
         if (w.e.tenc !== f) {
           return true;
