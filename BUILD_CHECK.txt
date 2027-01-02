@@ -12,7 +12,7 @@ FM 像素動畫 公開上鎖版 建置檢查
 來源數量
 - 集數：269 集，做好 269 支
 - 影片：280 支（每支加密成一個 .enc）
-- 這次和上一版：鹽沿用上一版；影片沿用上一版加密檔 277 支、這次新加密 3 支；封面沿用 269 張、這次新加密 0 張；data/pack.enc 這次新加密；data/games.enc 沿用上一版；互動頁 7 頁（這次新加密 5 頁）；data/lin.enc 沿用上一版
+- 這次和上一版：鹽沿用上一版；影片沿用上一版加密檔 280 支、這次新加密 0 支；封面沿用 269 張、這次新加密 0 張；data/pack.enc 這次新加密；data/games.enc 沿用上一版；互動頁 7 頁（這次新加密 4 頁）；data/lin.enc 沿用上一版
 - 封面：269 張，一張加密成一個 data/thumb_*.enc，捲到附近才下載
 - 字圖：2496 張加密在 data/pack.enc 裡；鎖門畫面用的 22 張留明碼（頁名、請輸入密碼、密碼不對、解開中、數字、清除、進入、鎖上、載入中這類）
 - 選擇題：136 題，題庫資料和 999 張題目／介面字圖都加密在 data/pack.enc 裡；明碼只有出題邏輯 js/fmpx_quiz.js（沒有題目和答案）
@@ -35,11 +35,11 @@ FM 像素動畫 公開上鎖版 建置檢查
 [明碼] data/gate_ui.js  2692
 [加密] data/lin.enc  1213436
 [加密] data/pack.enc  6186933
-[加密] data/practice_p1.enc  445848
-[加密] data/practice_p12.enc  600634
-[加密] data/practice_p123.enc  656497
+[加密] data/practice_p1.enc  445935
+[加密] data/practice_p12.enc  600721
+[加密] data/practice_p123.enc  656584
 [加密] data/practice_p1234.enc  1341864
-[加密] data/practice_p2.enc  411326
+[加密] data/practice_p2.enc  411413
 [加密] data/practice_p3.enc  455791
 [加密] data/practice_p4.enc  637334
 [加密] data/thumb_0-01.enc  102655
